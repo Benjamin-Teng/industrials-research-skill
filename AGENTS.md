@@ -11,7 +11,7 @@
 
 - 估值：`plugins/research-report-kit/skills/equity-valuation-discipline/references/expectations-and-decisions.md`
 - Layer 1 企業與產業分析：`plugins/research-report-kit/skills/business-industry-analysis/references/business-industry-method.md`
-- 產品技術拆解：`plugins/research-report-kit/skills/product-technology-walkthrough/references/product-technology-method.md`
+- 技術拆解：`plugins/research-report-kit/skills/product-technology-walkthrough/references/product-technology-method.md`
 
 三份各自的公式、符號、口徑與規則，以各自的檔案為準；其他檔案只引用，不另抄變體。
 文件與程式若不一致，以文件的定義為準、修程式。
@@ -65,7 +65,7 @@ Linux／macOS 把 `.venv/Scripts/` 換成 `.venv/bin/`，去掉 `.exe`。
 
 - 估值：依 `calibration-and-governance.md` 4.1。單一案例的發現先記進 4.5「觀察區」，達到升級條件再修法。
 - Layer 1 企業與產業分析：依 `business-industry-method.md` 第六章「治理」。
-- 產品技術拆解：依 `product-technology-method.md` 第八章「治理」。
+- 技術拆解：依 `product-technology-method.md` 第八章「治理」。
 
 盲測是取得證據的方法：讓不知情的 agent 拿新舊兩版 skill 回答同一個問題，再依事先寫好的
 評分表計分。做法、已知的坑與各次結果的彙總放在 repo 根目錄的 `evals/blind-tests/`，

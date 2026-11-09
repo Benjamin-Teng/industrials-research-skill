@@ -17,7 +17,7 @@ from browser_helpers import PTW, SKELETON, _unavailable, launch
 
 TOPOLOGY = PTW / "scripts" / "schematic_topology.py"
 DEMO_PLAIN_STEP = 1  # 與 test_walkthrough_skeleton.py 相同：沒有 data-net 元件
-DEMO_NET_STEP = 2  # 通孔—導線—通孔，網路 n1
+DEMO_NET_STEP = 2  # 連接點—連線—連接點，網路 n1
 
 _spec = importlib.util.spec_from_file_location("schematic_topology", TOPOLOGY)
 assert _spec is not None and _spec.loader is not None
@@ -54,11 +54,11 @@ def test_end_contacts_ok():
     assert check([via("v1", "n1", 0, 0), wire("w1", "n1", 4, 0, 36, 4), via("v2", "n1", 40, 0)]) == []
 
 
-def test_face_contacts_ok():  # 通孔從上方接在導線兩端附近
+def test_face_contacts_ok():  # 連接點從上方接在連線兩端附近
     assert check([wire("w1", "n1", 0, 4, 40, 4), via("v1", "n1", 0, 0), via("v2", "n1", 36, 0)]) == []
 
 
-def test_stub_beyond_last_contact():  # 導線右端多伸出 20，超過 stub
+def test_stub_beyond_last_contact():  # 連線右端多伸出 20，超過 stub
     assert kinds(check([wire("w1", "n1", 0, 4, 60, 4), via("v1", "n1", 0, 0), via("v2", "n1", 36, 0)])) == ["懸空端點"]
 
 
@@ -66,18 +66,18 @@ def test_stub_within_limit_ok():  # 多伸出 2 剛好不超過預設 stub
     assert check([wire("w1", "n1", 0, 4, 42, 4), via("v1", "n1", 0, 0), via("v2", "n1", 36, 0)]) == []
 
 
-def test_stub_past_large_node_is_dangling():  # 寬 40 的 node 蓋住導線右段，導線又從 node 右緣伸出 20
+def test_stub_past_large_node_is_dangling():  # 寬 40 的 node 蓋住連線右段，連線又從 node 右緣伸出 20
     boxes = [wire("w1", "n1", 0, 4, 100, 4), via("v1", "n1", 0, 0), node("n", "n1", 40, 0, 40, 12)]
     issues = check(boxes)
     assert kinds(issues) == ["懸空端點"]
     assert "末端伸出最外側接觸點 20" in issues[0]["detail"]
 
 
-def test_node_extending_past_wire_end_is_not_a_stub():  # node 長軸範圍超出導線末端：末端在 node 內，不算懸空
+def test_node_extending_past_wire_end_is_not_a_stub():  # node 長軸範圍超出連線末端：末端在 node 內，不算懸空
     assert check([wire("w1", "n1", 0, 4, 60, 4), via("v1", "n1", 0, 0), node("n", "n1", 40, 0, 40, 12)]) == []
 
 
-def test_short_wire_with_contacts_past_its_end_is_dangling():  # 短導線：兩個接觸都在導線末端之外，起端伸出 2.1
+def test_short_wire_with_contacts_past_its_end_is_dangling():  # 短連線：兩個接觸都在連線末端之外，起端伸出 2.1
     def short(id: str, kind: str, x: float, y: float, w: float, h: float) -> dict[str, Any]:
         return {"id": id, "svg": "A", "part": "p", "net": "n1", "kind": kind, "x": x, "y": y, "w": w, "h": h}
 
@@ -93,7 +93,7 @@ def test_single_contact_is_dangling():
     assert kinds(check([via("v1", "n1", 0, 0), wire("w1", "n1", 4, 0, 36, 4)])) == ["懸空端點"]
 
 
-def test_vertical_wire_uses_y_axis():  # h > w 的導線沿 y 軸判斷
+def test_vertical_wire_uses_y_axis():  # h > w 的連線沿 y 軸判斷
     ok = [via("v1", "n1", 0, 0), wire("w1", "n1", 0, 4, 4, 36), via("v2", "n1", 0, 40)]
     assert check(ok) == []
     stub = [via("v1", "n1", 0, 0), wire("w1", "n1", 0, 4, 4, 60), via("v2", "n1", 0, 40)]
@@ -101,12 +101,12 @@ def test_vertical_wire_uses_y_axis():  # h > w 的導線沿 y 軸判斷
 
 
 def test_isolated_via():
-    assert kinds(check([via("v1", "n1", 0, 0)])) == ["孤立通孔"]
+    assert kinds(check([via("v1", "n1", 0, 0)])) == ["孤立連接點"]
 
 
 def test_via_touching_other_net_is_still_isolated():
     issues = check([via("v1", "n1", 0, 0), wire("w2", "n2", 4, 0, 36, 4)])
-    assert "孤立通孔" in kinds(issues) and "短路" in kinds(issues)
+    assert "孤立連接點" in kinds(issues) and "短路" in kinds(issues)
 
 
 def test_short_and_near_between_nets():
@@ -126,7 +126,7 @@ def test_other_svg_not_compared():
 
 
 def test_node_joins_shorts_and_connectivity_but_no_end_check():
-    # node 當作接觸點，讓導線兩端都有接；node 本身不做端點檢查
+    # node 當作接觸點，讓連線兩端都有接；node 本身不做端點檢查
     ok = [node("n_a", "n1", 0, 0, 10, 10), wire("w1", "n1", 10, 4, 20, 2), node("n_b", "n1", 30, 0, 10, 10)]
     assert check(ok) == []
     assert "短路" in kinds(check([node("n_a", "n1", 0, 0, 10, 10), node("n_b", "n2", 10, 0, 10, 10)]))
@@ -154,7 +154,7 @@ def test_connection_table_shape():
 def test_connection_table_marks_issue():
     boxes = [via("v1", "n1", 0, 0)]
     table = connection_table(boxes, check(boxes))
-    assert "孤立通孔" in table
+    assert "孤立連接點" in table
 
 
 def test_pure_functions_do_not_import_playwright():
@@ -216,10 +216,10 @@ def test_cli_reports_problem_with_exit_1(tmp_path):
     text = page.read_text(encoding="utf-8")
     moved = "R(288, 136, 16, 94)"
     assert text.count(moved) == 1
-    page.write_text(text.replace(moved, "R(288, 236, 16, 94)"), encoding="utf-8")  # 右通孔移到導線下方遠處
+    page.write_text(text.replace(moved, "R(288, 236, 16, 94)"), encoding="utf-8")  # 右連接點移到連線下方遠處
     r = run_cli(page, "--step", DEMO_NET_STEP, "--beat", 0)
     assert r.returncode == 1, r.stdout + r.stderr
-    assert "懸空端點" in r.stdout and "孤立通孔" in r.stdout
+    assert "懸空端點" in r.stdout and "孤立連接點" in r.stdout
 
 
 # ---- Playwright 例外一律轉成 exit 3（不開真的瀏覽器，用假的 sync_playwright 注入）

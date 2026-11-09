@@ -30,7 +30,7 @@
 | B 產業供應鏈研究 | 產業／技術主題 | `AI伺服器液冷_產業供應鏈研究_v1.0_20260806.pdf` |
 | C 輪動掃描週報 | 期間 | `2026W32_輪動掃描週報_v1.0_20260806.pdf` |
 | D 企業與產業研究 | 公司名＋代號 | `富喬1815_企業與產業研究_v1.0_20261024.pdf`／`Bloom_BE_企業與產業研究_v1.0_20261024.pdf` |
-| E 產品技術研究 | 公司名＋代號 | `台積電2330_產品技術研究_v1.0_20261107.pdf`／`Bloom_BE_產品技術研究_v1.0_20261107.pdf` |
+| E 產品技術研究 | 公司名＋代號，或主題名 | `台積電2330_產品技術研究_v1.0_20261107.pdf`／`Bloom_BE_產品技術研究_v1.0_20261107.pdf`／`MCP工具調用_產品技術研究_v1.0_20261109.pdf` |
 
 - 版本語意：`v1.0` 首發；`v1.1` 小幅更新或補資料；**`v2.0` 結論改變**。結論改變一律進位主版號，並在文件開頭「版本紀錄」寫明改了什麼、為什麼改。
 - 同一標的的新版**不覆蓋舊版**，兩版並存以利覆盤。
@@ -199,13 +199,14 @@ E 型的 KPI 卡由互動頁的 `META.kpi` 提供，3–5 張。
 
 ### E 型｜產品技術研究（methodology_version: product-technology-v1）
 
-主要成品是互動頁，沒有手寫的骨架模板：md 由 `product-technology-walkthrough` 的 `scripts/build_walkthrough_md.py` 依互動頁逐拍產生，PDF 再由該 md 產生。
+主要成品是互動頁，沒有手寫的骨架模板：md 由 `product-technology-walkthrough` 的 `scripts/build_walkthrough_md.py` 依互動頁逐拍產生；PDF 的產法見下方「PDF 兩條產法」。
 
-- **章節結構**：閱讀說明，其後每一幕（`##`）含若干步驟（`###`），步驟內為白話說明、逐拍截圖與圖說、細節、相關廠商、資料來源。章節由互動頁的 `ACTS` 與 `STEPS` 決定，本檔不另列章次。
-- **沒有價格與市場數據**：不使用 `price_asof`、`rating` 與估值欄位，不標查價日。
+- **章節結構**：閱讀說明，其後每一幕（`##`）含若干步驟（`###`），步驟內為白話說明、逐拍截圖與圖說、細節、相關提供者、資料來源。章節由互動頁的 `ACTS` 與 `STEPS` 決定，本檔不另列章次。
+- **沒有價格與市場數據**：不使用 `price_asof`、`rating` 與估值欄位，不標查價日。`market`、`ticker` 的填法見方法檔 5.1 的 `META` 欄位表。
+- **PDF 兩條產法**：環境有 Python、headless Chromium 與 pandoc 時，走機構風 md → PDF（方法檔 5.2）；缺依賴時依方法檔 5.4「PDF 與 md 依序判斷」：PDF 用列印版產，md 視情況不產，並在交付訊息註明。
 - **改內容的順序**：先改互動頁，再重跑腳本產 md 與 PDF；不手改 md。重產流程見方法檔 5.2。
 - **Briefing**：E 型暫不支援 Briefing，產檔器沒有摘要模式。使用者要摘要時，交付互動頁連結，另寫一段 3–5 句的文字摘要（不是 md 報告），或建議改走 D 型 Briefing。
-- **與 B 型的分界**：以單一公司主力產品「怎麼做出來、怎麼運作」為主體走 E 型；以產業或技術主題為主體走 B 型。
+- **與 B 型的分界**：要跟著最小單位逐步拆解一個主題（公司產品、技術、系統、流程）怎麼運作，走 E 型；以產業或供應鏈主題寫成章節式報告，走 B 型。
 - 內容規則（來源分級、示意圖審查、限制）見 product-technology-walkthrough 的 `references/product-technology-method.md`，本檔不另抄。
 
 ---
@@ -295,6 +296,7 @@ playwright install chromium
 | `playwright`／chromium | HTML 產出但 PDF 失敗 | 先試 `playwright install chromium`；仍失敗可用 `--keep-html` 保留 HTML 交付，並註明 PDF 未產出 |
 | CJK 字型 | PDF 中文變豆腐方塊 | 安裝 Noto CJK；容器內無 root 時改用 `fc-list` 找現有 CJK 字型並在 `report.css` 的 font-family 補上 |
 | `pypdf` | 頁碼／合併步驟失敗 | `pip install pypdf --break-system-packages` |
+| E 型：缺 `pandoc`、Chromium 或 `research-report-output` | 機構風 PDF 或 md 產不出來 | 依 `product-technology-walkthrough` 方法檔 5.4「PDF 與 md 依序判斷」：PDF 改用互動頁的列印版產，md 依該節可以不產；交付訊息註明 |
 
 **PDF 版面規格**（由 `assets/report.css` 定義，勿逐份微調）：A4、邊界 16mm、內文 10pt、表格 8.6pt、深藍 `#16324f` 主色；封面頁＋目錄頁不編頁碼，內文自第 1 頁起編、頁尾三欄（報告名｜頁碼｜免責標語）；表頭跨頁自動重複。改樣式的方法見 `customize-your-framework.md`。
 
@@ -302,7 +304,7 @@ playwright install chromium
 
 ## 七、交付與歸檔
 
-1. **交付**：同時交付 `.md` 與 `.pdf`，附一句話結論（不要複述報告內容）。
+1. **交付**：同時交付 `.md` 與 `.pdf`，附一句話結論（不要複述報告內容）。E 型的例外見第六章 E 型一列。
 2. **歸檔**：報告本體**不寫進知識庫**（避免被單一標的長文灌爆）；只有下列三種寫回：
    - 框架／規範／手冊等**方法論文件**的更新
    - 跨報告可複用的**產業地圖或觀察名單**
@@ -313,7 +315,7 @@ playwright install chromium
 
 ## 八、發布前檢查清單（格式層）
 
-每份報告必跑。內容層檢查清單依類型區分：A 型見 `equity-valuation-discipline` 的 `references/prepublish-checklist.md`；D 型見 `business-industry-analysis` 的「交付前內容層檢查」；E 型見 `product-technology-walkthrough` 的方法檔第八章「治理」與第六章「示意圖審查」。
+每份報告必跑。內容層檢查清單依類型區分：A 型見 `equity-valuation-discipline` 的 `references/prepublish-checklist.md`；D 型見 `business-industry-analysis` 的「交付前內容層檢查」；E 型見 `product-technology-walkthrough` SKILL.md 的「交付前檢查」與方法檔第六章「治理」與第六章「示意圖審查」。
 
 1. `.md` 與 `.pdf` 皆已產出，PDF 由該 md 直接生成，未手改。
 2. A／B／C 型：front matter 必填欄位齊全（含 `market`、`framework` 版本、`methodology_version`、`research_question`、`as_of`）；KPI 卡 3–5 張且與內文數字一致、未知項未填零；價格均有幣別前綴與「數值＋日期＋盤別」三件套。D 型：front matter 依 D 骨架、只用 D 骨架欄位；KPI 卡 3–5 張、只放業務指標、與內文數字一致、未知項未填零；`disclaimer` 用 D 骨架版本。E 型：front matter 由 `build_walkthrough_md.py` 依互動頁 `META` 產生（缺值時腳本已停止）；KPI 卡 3–5 張、與內文數字一致、未知項未填零；`type` 為「產品技術研究」、`methodology_version` 為 `product-technology-v1`。

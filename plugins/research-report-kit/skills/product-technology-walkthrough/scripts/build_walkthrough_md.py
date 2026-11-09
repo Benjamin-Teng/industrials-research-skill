@@ -1,4 +1,4 @@
-"""從互動頁逐拍擷取剖面截圖與文字，組成 research-report-output 格式的 md。
+"""從互動頁逐拍擷取示意圖截圖與文字，組成 research-report-output 格式的 md。
 
 用法：python build_walkthrough_md.py <互動頁.html> <輸出資料夾> <md 檔名>
 
@@ -29,12 +29,14 @@ from typing import Any
 _FA_CHECK = Path(__file__).resolve().parents[2] / "research-report-output" / "scripts" / "fa_check.py"
 
 
+class MissingDependencyError(RuntimeError):
+    """找不到同一個 plugin 內的 research-report-output。"""
+
+
 def _load_fa_check() -> ModuleType:
     """以檔案路徑載入同 plugin 的 fa_check（目錄名含連字號，無法用一般 import）。"""
     if not _FA_CHECK.is_file():
-        raise FileNotFoundError(
-            f"找不到 {_FA_CHECK}：本腳本需要同一個 plugin 內的 research-report-output skill，請先安裝。"
-        )
+        raise MissingDependencyError(f"找不到 {_FA_CHECK}")
     spec = importlib.util.spec_from_file_location("_ptw_fa_check", _FA_CHECK)
     if spec is None or spec.loader is None:
         raise ImportError(f"無法載入 {_FA_CHECK}")
@@ -44,12 +46,18 @@ def _load_fa_check() -> ModuleType:
     return module
 
 
-_fa = _load_fa_check()
-ONE_LINE_CHARS: int = _fa.ONE_LINE_CHARS
-count_numbers = _fa.count_numbers
-visible_length = _fa.visible_length
+_fa_cache: ModuleType | None = None
 
-# 外殼與 N2 的 build_pdf_md.py 相同：meta viewport、body 去邊界、讓 [hidden] 一定生效
+
+def _fa() -> ModuleType:
+    """第一次需要 fa_check 時才載入；找不到時 raise MissingDependencyError（只 import 本模組不需要它）。"""
+    global _fa_cache
+    if _fa_cache is None:
+        _fa_cache = _load_fa_check()
+    return _fa_cache
+
+
+# 外殼與 print_pdf.py 的 SHELL_HEAD／SHELL_TAIL 相同（tests 守著兩份一致）：meta viewport、body 去邊界、讓 [hidden] 一定生效
 _SHELL_HEAD = (
     '<!doctype html><html><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -61,6 +69,20 @@ _SHELL_TAIL = "</body></html>"
 _BADGE = {1: "l1", 2: "l1", 3: "l2", 4: "l2", 5: "l3"}
 
 _FRONT_MATTER_FIELDS = (
+    "title",
+    "subtitle",
+    "type",
+    "methodology_version",
+    "version",
+    "date",
+    "framework",
+    "footer_right",
+    "disclaimer",
+)
+# 選填欄位：缺或空就不寫進 front matter（主題是上市公司時才有市場與代號）
+_OPTIONAL_FRONT_MATTER_FIELDS = ("market", "ticker")
+# front matter 的欄位順序；選填欄位接在 methodology_version 後面
+_FRONT_MATTER_ORDER = (
     "title",
     "subtitle",
     "type",
@@ -90,12 +112,17 @@ _EXTRACT = """() => {
     sources: [...document.querySelectorAll('#sources li')].map(li => ({
       key: li.dataset.src || '',
       tag: txt(li.querySelector('.t')),
-      label: li.querySelector('a') ? txt(li.querySelector('a')) : txt(li),
+      label: li.querySelector('a') ? txt(li.querySelector('a'))
+        : li.querySelector('.src-label') ? txt(li.querySelector('.src-label')) : txt(li),
+      file: li.dataset.file || '',
       url: li.querySelector('a')?.href || '' })),
     sup,
-    // 列了廠商時是廠商區底部的說明段落（含 META.supCaveat），沒列時是 supNote，一律原文
+    // 列了提供者時是提供者區底部的說明段落（含 META.supCaveat），沒列時是 supNote，一律原文
     supNote: sup.length ? [...document.querySelectorAll('#suppliers > p')].map(p => txt(p)).join(' ') : t('suppliers') };
 }"""
+
+# 提供者的預設稱呼；META.supLabel 可改（例如主題是公司時改成「廠商」）
+DEFAULT_SUP_LABEL = "提供者"
 
 # 舊版骨架的模板直接插入缺值，畫面上會是這兩個字樣
 _BLANK = {"", "undefined", "null"}
@@ -115,12 +142,19 @@ def _yaml_str(value: Any) -> str:
 
 
 def front_matter(meta: dict[str, Any]) -> str:
-    """front matter 的欄位值全部取自 `meta`；缺欄位或空值 raise，不用預設值頂替。"""
+    """front matter 的欄位值全部取自 `meta`；必填欄位缺或空值 raise，不用預設值頂替。
+
+    `market`、`ticker` 選填：缺或空就整行不寫。
+    """
     for key in (*_FRONT_MATTER_FIELDS, "kpi"):
         if not meta.get(key):
             raise ValueError(f"META.{key} 缺值")
     lines = ["---"]
-    lines += [f"{key}: {_yaml_str(meta[key])}" for key in _FRONT_MATTER_FIELDS]
+    lines += [
+        f"{key}: {_yaml_str(meta[key])}"
+        for key in _FRONT_MATTER_ORDER
+        if key in _FRONT_MATTER_FIELDS or (key in _OPTIONAL_FRONT_MATTER_FIELDS and meta.get(key))
+    ]
     lines.append("kpi:")
     for card in meta["kpi"]:
         pairs = ", ".join(f"{k}: {_yaml_str(card[k])}" for k in ("label", "value", "note") if card.get(k))
@@ -155,7 +189,8 @@ def split_items(text: str) -> list[str]:
 
     判定沿用 fa_check 自己的函式。回傳不含項目符號與縮排的字串；不拆時回傳 `[text]`。
     """
-    if count_numbers(text) >= 3 and visible_length(text) > ONE_LINE_CHARS:
+    fa = _fa()
+    if fa.count_numbers(text) >= 3 and fa.visible_length(text) > fa.ONE_LINE_CHARS:
         parts = [p for p in re.split(r"(?<=[，：、])", text) if p.strip()]
         return [p.rstrip("，、") for p in parts]
     return [text]
@@ -166,7 +201,9 @@ def _require(value: str, n: int, b: int, field: str) -> None:
         raise ValueError(f"step {n}.{b}: {field} 為空")
 
 
-def _capture(page: Any, steps: list[dict[str, Any]], tag_levels: dict[str, int], img_dir: Path) -> list[dict[str, Any]]:
+def _capture(
+    page: Any, steps: list[dict[str, Any]], tag_levels: dict[str, int], img_dir: Path, sup_label: str = DEFAULT_SUP_LABEL
+) -> list[dict[str, Any]]:
     """逐步逐拍走訪頁面，回傳每一步的文字與各拍的截圖檔名。"""
     out: list[dict[str, Any]] = []
     for step in steps:
@@ -181,7 +218,7 @@ def _capture(page: Any, steps: list[dict[str, Any]], tag_levels: dict[str, int],
             for field in ("title", "plain", "now"):
                 _require(d[field], n, b + 1, field)
             if record is None:
-                _check_step_level(d, n, tag_levels, step["sources"])
+                _check_step_level(d, n, tag_levels, step["sources"], sup_label)
                 record = {
                     "n": n,
                     "act": step["act"],
@@ -196,8 +233,10 @@ def _capture(page: Any, steps: list[dict[str, Any]], tag_levels: dict[str, int],
     return out
 
 
-def _check_step_level(d: dict[str, Any], n: int, tag_levels: dict[str, int], keys: list[str]) -> None:
-    """步驟層級的欄位：細節段落、來源、徽章、廠商不得有空白項；廠商區一定要有說明。"""
+def _check_step_level(
+    d: dict[str, Any], n: int, tag_levels: dict[str, int], keys: list[str], sup_label: str = DEFAULT_SUP_LABEL
+) -> None:
+    """步驟層級的欄位：細節段落、來源、徽章、提供者不得有空白項；提供者區一定要有說明。"""
     if "　|" not in d["eyebrow"]:
         raise ValueError(f"step {n}.1: eyebrow 格式不符（缺「　|」分隔）：{d['eyebrow']!r}")
     if any(not p for p in d["detail"]):
@@ -207,14 +246,14 @@ def _check_step_level(d: dict[str, Any], n: int, tag_levels: dict[str, int], key
     _require(d["supNote"], n, 1, "supNote")
     for g in d["sup"]:
         if g["name"] in _BLANK:
-            raise ValueError(f"step {n}.1: 廠商類別名稱為空")
+            raise ValueError(f"step {n}.1: {sup_label}類別名稱為空")
         if any(x.lstrip("●○").strip() in _BLANK for x in g["list"]):
-            raise ValueError(f"step {n}.1: 廠商類別 {g['name']} 有空白的廠商名稱")
+            raise ValueError(f"step {n}.1: {sup_label}類別 {g['name']} 有空白的{sup_label}名稱")
     _check_sources(d["sources"], n, tag_levels, keys)
 
 
 def _check_sources(sources: list[dict[str, str]], n: int, tag_levels: dict[str, int], keys: list[str]) -> None:
-    """每個來源 key 都要在 SRC 內，且有 label 與 http(s) 的 url。
+    """每個來源 key 都要在 SRC 內，且有 label 與 http(s) 的 url，或 `user-file:<檔名>`（使用者提供的檔案）。
 
     頁面對 SRC 沒有的 key 不畫列表項，所以畫出來的項目與 `STEPS[].sources` 逐一比對。骨架的列表項帶
     `data-src`；舊版骨架沒有，數量相同時依順序對應。
@@ -233,6 +272,8 @@ def _check_sources(sources: list[dict[str, str]], n: int, tag_levels: dict[str, 
             raise ValueError(f"step {n}.1: 來源 {key} 缺 label")
         if s["tag"] not in tag_levels:
             raise ValueError(f"step {n}.1: 來源 {key} 的類型 {s['tag']!r} 不在 walkthrough.tags 內")
+        if s.get("file"):
+            continue
         if not s["url"]:
             raise ValueError(f"step {n}.1: 來源 {key} 缺 url")
         if not re.match(r"https?://", s["url"]):
@@ -247,6 +288,7 @@ def _compose(meta: dict[str, Any], tag_levels: dict[str, int], steps: list[dict[
     if not meta.get("subject"):
         raise ValueError("META.subject 缺值")
 
+    sup_label = meta.get("supLabel") or DEFAULT_SUP_LABEL
     L: list[str] = [front_matter(meta), "## 閱讀說明", "", guide[0], ""]
     L += [f"- {item}" for item in guide[1:]] + [""]
 
@@ -272,12 +314,12 @@ def _compose(meta: dict[str, Any], tag_levels: dict[str, int], steps: list[dict[
                     first, *rest = split_items(sentence)
                     L += [f"- {first}"] + [f"    - {x}" for x in rest]
             L += [""]
-        L += ["#### 相關廠商", ""]
+        L += [f"#### 相關{sup_label}", ""]
         if st["sup"]:
-            # 表格：每家廠商一行（<br>），台股代號不會和同段其他數字疊加
+            # 表格：每家提供者一行（<br>），名稱中的數字不會和同段其他數字疊加
             # 說明段落照頁面原文（含 META.supCaveat）；放在表格前，先讀到 ●／○ 的意思
             L += [f"> {st['supNote']}", ""]
-            L += ["| 類別 | 廠商 |", "| --- | --- |"]
+            L += [f"| 類別 | {sup_label} |", "| --- | --- |"]
             L += [f"| {g['name']} | {'<br>'.join(g['list'])} |" for g in st["sup"]] + [""]
         else:
             L += [st["supNote"], ""]
@@ -285,7 +327,10 @@ def _compose(meta: dict[str, Any], tag_levels: dict[str, int], steps: list[dict[
             L += ["#### 資料來源", ""]
             for s in st["sources"]:
                 tag = badge_class(tag_levels[s["tag"]])
-                link = f"[{s['label']}]({s['url']})" if s["url"] else s["label"]
+                if s.get("file"):
+                    link = f"{s['label']}（使用者提供的檔案：{s['file']}）"
+                else:
+                    link = f"[{s['label']}]({s['url']})" if s["url"] else s["label"]
                 L += [f'- <span class="tag {tag}">{s["tag"]}</span> {link}']
             L += [""]
     return "\n".join(L)
@@ -309,6 +354,7 @@ def build(page: Path, out_dir: Path, md_name: str, *, browser: Any = None) -> Pa
     # stem 是圖片子目錄名：`.`、`..` 會讓子目錄折回 pdf-img 本身或跳出去，發布時會刪掉其他版本的圖
     if not _MD_NAME.fullmatch(md_name) or stem in {"", ".", ".."}:
         raise ValueError(f"md 檔名必須是不含目錄、空白與括號的 .md 檔名，且去掉 .md 後不得是 . 或 ..：{md_name!r}")
+    _fa()  # 缺少 research-report-output 時在動任何檔案之前就停下
     page = page.resolve()
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -415,7 +461,7 @@ def _run(browser: Any, page_html: Path, img_dir: Path) -> tuple[dict[str, Any], 
             "walkthrough.steps.map(s => ({ n: s.n, act: s.act, beats: s.beats.length, sources: s.sources || [] }))"
         )
         tag_levels = {v["name"]: v["level"] for v in tags.values()}
-        steps = _capture(pg, outline, tag_levels, img_dir)
+        steps = _capture(pg, outline, tag_levels, img_dir, meta.get("supLabel") or DEFAULT_SUP_LABEL)
         if errors:
             raise RuntimeError("頁面錯誤：" + "; ".join(errors))
         return meta, tag_levels, steps
@@ -430,6 +476,9 @@ def main(argv: list[str]) -> int:
     page, out_dir, md_name = Path(argv[1]), Path(argv[2]), argv[3]
     try:
         md = build(page, out_dir, md_name)
+    except MissingDependencyError:
+        print("找不到同一個 plugin 內的 research-report-output，無法產 md；PDF 改用 scripts/print_pdf.py", file=sys.stderr)
+        return 1
     except (ValueError, RuntimeError) as exc:
         print(f"停止產出：{exc}", file=sys.stderr)
         return 1

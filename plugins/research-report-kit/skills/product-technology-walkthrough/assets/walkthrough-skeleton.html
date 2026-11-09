@@ -1,33 +1,29 @@
-<title>產品技術之旅</title>
+<title>技術拆解之旅</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <style>
-/* 版面：上方幕次軌道 → 雙剖面舞台 → 操作列 → 左文右圖例的說明區。材料色是內容，UI 色退在後面。 */
+/* 版面：上方幕次軌道 → 雙示意圖舞台 → 操作列 → 左文右圖例的說明區。元件色是內容，UI 色退在後面。 */
 :root {
   --bg: #eef2f1; --panel: #ffffff; --fg: #13201c; --muted: #56665f; --line: #d3dcd8;
   --accent: #b4430f; --accent-soft: #f7e3d8; --stage: #f8faf9;
-  --m-si: #8fb0d3; --m-sige: #e2ae45; --m-sub: #6f8fb3; --m-ox: #bfe2e9; --m-nit: #b6d3a8;
-  --m-poly: #b46a5c; --m-sd: #3f9a85; --m-highk: #8455c4; --m-metal: #56606e; --m-mask: #3d4650; --m-sti: #9fb5b9;
+  --m-base: #6f8fb3; --m-mid: #bfe2e9; --m-part: #3f9a85; --m-port: #3d4650; --m-link: #56606e; --m-mark: #e2ae45;
   --tag-official: #0f6b55; --tag-paper: #3c5ba8; --tag-media: #8a5a12; --tag-generic: #6a6f75; --tag-vendor: #7a4fa0;
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0d1315; --panel: #141c1f; --fg: #e4ebe8; --muted: #93a39d; --line: #26343a;
   --accent: #f08a4b; --accent-soft: #3a2418; --stage: #10181b;
-  --m-si: #7fa6cf; --m-sige: #d9a33a; --m-sub: #4f6f93; --m-ox: #5f8f99; --m-nit: #7fa271;
-  --m-poly: #b0685a; --m-sd: #3fae94; --m-highk: #a57ae6; --m-metal: #a9b3bf; --m-mask: #8b96a3; --m-sti: #8d9ea0;
+  --m-base: #4f6f93; --m-mid: #5f8f99; --m-part: #3fae94; --m-port: #8b96a3; --m-link: #a9b3bf; --m-mark: #d9a33a;
   --tag-official: #4fc9a6; --tag-paper: #8aa6f0; --tag-media: #e2b05a; --tag-generic: #a3a9af; --tag-vendor: #c9a2f0;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0d1315; --panel: #141c1f; --fg: #e4ebe8; --muted: #93a39d; --line: #26343a;
   --accent: #f08a4b; --accent-soft: #3a2418; --stage: #10181b;
-  --m-si: #7fa6cf; --m-sige: #d9a33a; --m-sub: #4f6f93; --m-ox: #5f8f99; --m-nit: #7fa271;
-  --m-poly: #b0685a; --m-sd: #3fae94; --m-highk: #a57ae6; --m-metal: #a9b3bf; --m-mask: #8b96a3; --m-sti: #8d9ea0;
+  --m-base: #4f6f93; --m-mid: #5f8f99; --m-part: #3fae94; --m-port: #8b96a3; --m-link: #a9b3bf; --m-mark: #d9a33a;
   --tag-official: #4fc9a6; --tag-paper: #8aa6f0; --tag-media: #e2b05a; --tag-generic: #a3a9af; --tag-vendor: #c9a2f0;
   color-scheme: dark; }
 
@@ -42,7 +38,7 @@ header.top { display: grid; gap: 6px; }
 h1 { font-size: clamp(26px, 4.2vw, 40px); font-weight: 900; line-height: 1.2; letter-spacing: .01em; }
 h1 .node { font-family: var(--font-mono); font-weight: 500; color: var(--accent); }
 .lede { color: var(--muted); max-width: 62ch; margin: 0; }
-.notice { font-size: 13px; color: var(--muted); border-left: 3px solid var(--m-sige); padding: 4px 0 4px 10px; max-width: 80ch; margin: 0; }
+.notice { font-size: 13px; color: var(--muted); border-left: 3px solid var(--m-mark); padding: 4px 0 4px 10px; max-width: 80ch; margin: 0; }
 
 /* 幕次軌道 */
 nav.rail { overflow-x: auto; padding-bottom: 4px; }
@@ -110,7 +106,7 @@ html.imm-lock, html.imm-lock body { overflow: hidden; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stage.immersive .nav { width: 100%; padding-block: 14px; }
 @media (orientation: landscape) { .stage.immersive .panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } }
-/* 手機橫拿：高度很少，把文字壓到最精簡，材料卡改為浮在圖上 */
+/* 手機橫拿：高度很少，把文字壓到最精簡，元件卡改為浮在圖上 */
 @media (orientation: landscape) and (max-height: 520px) {
   .stage.immersive { gap: 4px; padding-top: calc(env(safe-area-inset-top, 0px) + 6px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); }
   .stage.immersive .panel-cap { display: none; }
@@ -139,6 +135,7 @@ details p { margin: 8px 0 0; max-width: 65ch; }
 h3 { font-size: 14px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
 ol.src { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
 ol.src a { color: var(--fg); text-decoration-color: var(--line); text-underline-offset: 3px; word-break: break-word; }
+ol.src .src-note { color: var(--muted); margin-left: 4px; }
 ol.src .t { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; margin-right: 6px; white-space: nowrap; }
 .part-name { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
 .part-name .sw { width: 14px; height: 14px; border-radius: 3px; flex: none; }
@@ -157,7 +154,7 @@ ol.src .t { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px sol
 .sup.M { color: var(--muted); }
 footer { font-size: 12px; color: var(--muted); }
 
-/* SVG 材料與動畫 */
+/* SVG 元件與動畫 */
 svg .el { opacity: 0; pointer-events: none; cursor: pointer;
   transition: opacity 420ms var(--ease-out), transform 640ms var(--ease-out); transition-delay: 0ms; }
 svg .el[data-fx="grow"] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.04); }
@@ -165,58 +162,14 @@ svg .el[data-fx="drop"] { transform: translateY(-18px); }
 svg .el[data-fx="rise"] { transform: translateY(14px); }
 svg .el[data-fx="growx"] { transform-box: fill-box; transform-origin: 0 50%; transform: scaleX(0.04); }
 svg .el.on { opacity: 1; transform: none; pointer-events: auto; transition-delay: var(--d, 0ms); }
-svg .el.sel:not([data-part="printed"]):not([data-part="drc"]) { stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
-[data-part="si-sub"] { fill: var(--m-sub); } [data-part="si-sheet"] { fill: var(--m-si); } [data-part="sige"] { fill: var(--m-sige); }
-[data-part="hardmask"] { fill: var(--m-mask); } [data-part="dummy"] { fill: var(--m-poly); } [data-part="gspacer"], [data-part="inner"] { fill: var(--m-nit); }
-[data-part="sti"] { fill: var(--m-sti); }
+svg .el.sel { stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 svg rect { shape-rendering: crispEdges; }
-[data-part="sd"] { fill: var(--m-sd); } [data-part="ild"] { fill: var(--m-ox); } [data-part="highk"] { fill: var(--m-highk); } [data-part="metal"] { fill: var(--m-metal); }
-svg .arrow { fill: var(--accent); }
-svg .axis { font: 500 14px var(--font-body); fill: var(--muted); }
-/* 第一幕：示意圖用的框、文字與線 */
+/* 示意圖用的框、文字與線 */
 svg .nbox { fill: var(--panel); stroke: var(--line); stroke-width: 1.5px; }
 svg .lbl { font: 500 14px var(--font-body); fill: var(--fg); }
 svg .lbl-s { font: 400 12px var(--font-body); fill: var(--muted); }
-svg .mono-t { font: 500 16px var(--font-mono); fill: var(--fg); }
 svg .ln { fill: none; stroke: var(--muted); stroke-width: 1.5px; }
 svg .arrow-m { fill: var(--muted); }
-svg .hl, svg .ring { fill: none; stroke: var(--accent); stroke-width: 2.5px; }
-svg .crit { fill: none; stroke: var(--accent); stroke-width: 4px; stroke-linejoin: round; }
-svg .beam { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: 4 4; }
-svg .ghost { fill: none; stroke: var(--muted); stroke-width: 1.5px; stroke-dasharray: 5 4; }
-svg .band { fill: var(--accent); fill-opacity: .18; }
-[data-part="kit"], [data-part="masksvc"] { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5px; }
-[data-part="eda"] { fill: var(--panel); stroke: var(--m-sd); stroke-width: 2px; }
-[data-part="cell-short"], [data-part="stdcell"], [data-part="design"] { fill: var(--m-si); stroke: var(--panel); }
-[data-part="cell-tall"] { fill: var(--m-sige); stroke: var(--panel); }
-[data-part="wire"] { fill: var(--m-metal); }
-[data-part="drc"] { fill: none; stroke: var(--accent); stroke-width: 2.5px; }
-[data-part="shuttle"] { stroke: var(--panel); stroke-width: 2px; }
-[data-part="target"], [data-part="opc"], [data-part="curvy"], [data-part="absorber"] { fill: var(--m-mask); }
-[data-part="sraf"] { fill: var(--m-mask); fill-opacity: .55; }
-[data-part="printed"] { fill: none; stroke: var(--m-sd); }
-[data-part="mask-sub"] { fill: var(--m-sti); }
-[data-part="cap"] { fill: var(--m-sd); }
-[data-part="defect"] { fill: var(--accent); }
-[data-part="pellicle"] { fill: var(--m-ox); }
-[data-part="ild2"] { fill: var(--m-ox); }
-[data-part="contact"] { fill: var(--m-mask); }
-[data-part="beol"] { fill: var(--m-metal); }
-[data-part="mim"] { fill: var(--m-highk); }
-[data-part="rdl"] { fill: var(--m-poly); }
-[data-part="passiv"] { fill: var(--m-nit); }
-[data-part="wafer"] { fill: var(--m-si); }
-[data-part="die"] { fill: var(--m-sub); }
-[data-part="wat"], [data-part="fail"] { fill: var(--accent); }
-[data-part="pad"], [data-part="die2"] { fill: var(--m-sige); }
-[data-part="interposer"] { fill: var(--m-sti); }
-[data-part="hbm"] { fill: var(--m-si); }
-[data-part="pkgsub"] { fill: var(--m-sd); }
-[data-part="pkg"] { fill: var(--m-metal); }
-[data-part="node"] { fill: var(--m-sd); }
-[data-part="nodef"] { fill: var(--panel); stroke: var(--m-sd); stroke-width: 2.5px; stroke-dasharray: 3 3; }
-svg .bar { fill: var(--m-mask); } svg .bar.hi { fill: var(--accent); }
-svg .el.sel[data-part="printed"] { stroke: var(--accent); }
 @media (hover: hover) and (pointer: fine) { svg .el.on:hover { filter: brightness(1.12); } .dot:hover { border-color: var(--accent); } }
 @media (prefers-reduced-motion: reduce) {
   svg .el, svg .el[data-fx] { transform: none; transition: opacity 200ms ease; }
@@ -228,15 +181,45 @@ svg .el.sel[data-part="printed"] { stroke: var(--accent); }
   .controls { grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr); gap: 8px; }
   .nav { width: 100%; }
 }
+/* 列印版：每一步的每一拍攤平成一塊；進入時 .wrap 隱藏、#printView 顯示 */
+body.printing { background: var(--panel); }
+body.printing .wrap { display: none; }
+#printView { max-width: 860px; margin: 0 auto; padding-block: 20px 40px; }
+#printView[hidden] { display: none; }
+.pv-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pv-bar p { margin: 0; font-size: 13px; color: var(--muted); }
+.pv-doc-title { font-size: 26px; font-weight: 900; margin: 0 0 4px; }
+.pv-step { display: grid; gap: 14px; margin-bottom: 28px; }
+.pv-step-title { font-size: 20px; font-weight: 900; margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+.pv-step-title small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .04em; }
+.pv-beat { display: grid; gap: 8px; break-inside: avoid; page-break-inside: avoid; }
+.pv-beat-head { font: 500 12px var(--font-mono); color: var(--accent); }
+.pv-now { margin: 0; padding: 8px 10px; background: var(--accent-soft); border-radius: 6px; }
+.pv-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pv-fig { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.pv-fig-title { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pv-cap { margin: 0; font-size: 12px; color: var(--muted); }
+.pv-text { display: grid; gap: 10px; break-inside: avoid; page-break-inside: avoid; }
+.pv-text p { margin: 0; }
+.pv-text h4 { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0; }
+.pv-text ol.src { margin: 0; }
+.pv-sup { display: grid; gap: 8px; font-size: 13px; }
+@page { size: A4; margin: 14mm; }
+@media print {
+  html, body { background: #fff; }
+  .pv-bar { display: none; }
+  .pv-step { margin-bottom: 0; }
+  .pv-step + .pv-step { break-before: page; page-break-before: always; }
+}
 /* 幕次軌道上的主線標記、說明區的「交會」標籤、圖片載入失敗時的來源連結 */
 .act-line { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; }
 .cross { display: flex; flex-wrap: wrap; gap: 6px; }
 .cross[hidden] { display: none; }
 .cross .chip { padding: 4px 10px; }
 svg .lnk { fill: var(--accent); text-decoration: underline; }
-/* 骨架示範內容的材料色；正式成品換成自己的材料 */
-[data-part="demo-base"] { fill: var(--m-sub); } [data-part="demo-film"] { fill: var(--m-ox); } [data-part="demo-block"] { fill: var(--m-sd); }
-[data-part="demo-via"] { fill: var(--m-mask); } [data-part="demo-wire"] { fill: var(--m-metal); }
+/* 骨架示範內容的元件色；正式版換成自己的元件 */
+[data-part="demo-base"] { fill: var(--m-base); } [data-part="demo-film"] { fill: var(--m-mid); } [data-part="demo-block"] { fill: var(--m-part); }
+[data-part="demo-via"] { fill: var(--m-port); } [data-part="demo-wire"] { fill: var(--m-link); }
 </style>
 
 <div class="wrap">
@@ -257,6 +240,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
       <div class="head-r">
         <div class="badges" id="badges"></div>
         <button class="btn ghost" id="immBtn" type="button" aria-pressed="false">全螢幕觀看</button>
+        <button class="btn ghost" id="printBtn" type="button" aria-pressed="false">列印版</button>
       </div>
     </div>
     <p class="imm-now" id="immNow" aria-live="polite"></p>
@@ -293,25 +277,29 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     </article>
     <aside class="card">
       <div id="part"></div>
-      <div><h3>圖中的材料</h3><div class="chips" id="legend"></div></div>
-      <div><h3>這一步相關的廠商</h3><div id="suppliers"></div></div>
+      <div><h3>圖中的元件</h3><div class="chips" id="legend"></div></div>
+      <div><h3 id="supTitle">這一步相關的提供者</h3><div id="suppliers"></div></div>
     </aside>
   </section>
 
   <footer id="footer"></footer>
 </div>
 
+<!-- 列印版：進入列印版時才由程式填內容，離開時清空；放在 .wrap 之外，不影響互動版的 DOM -->
+<div id="printView" hidden></div>
+
 <script>
 (() => {
   // ==================== 資料：換成自己的內容（欄位定義見方法檔 5.1） ====================
   // 以下是骨架示範內容，全部虛構：兩幕三步，每一種欄位與互動各示範一次。
   const META = {
-    title: '示範產品：從材料到出貨',
+    title: '示範主題：從起點走到終點',
     subtitle: '骨架示範：兩幕三步，展示每一種欄位與互動',
-    subject: '示範公司',
-    // supCaveat：選填，研究對象專屬的廠商但書，接在每一步廠商說明句的後面
-    market: 'TW',
-    ticker: 'TWSE:0000',
+    // subject：研究對象的名稱，套進提供者說明句；有多個主體時填總稱
+    subject: '示範主體',
+    // supLabel：選填，預設「提供者」；提供者在頁面與 md 上的稱呼，主題是公司時可改成「廠商」
+    // supCaveat：選填，研究對象專屬的提供者但書，接在每一步提供者說明句的後面
+    // market、ticker：選填，主題是上市公司時才填（例如 market: 'TW'、ticker: 'TWSE:0000'）；其他主題整行拿掉
     type: '產品技術研究',
     methodology_version: 'product-technology-v1',
     framework: '個人研究筆記（互動頁靜態版）',
@@ -321,8 +309,9 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     disclaimer: '本頁為骨架示範，內容全部虛構，非投資建議。示意圖非依比例繪製。',
     readingGuide: [
       '本報告是互動頁的靜態版，內容與互動頁相同；每一步的每一拍各附一張示意圖。',
-      '**互動版** — 逐拍動畫、可點選材料看說明。',
-      '**來源標示** — 徽章依來源分級：公司正式文件、公司技術文件、供應商或合作夥伴聲明、間接來源、媒體轉述。',
+      '**互動版** — 逐拍動畫、可點選元件看說明。',
+      // 這一行寫死了 TAG 的五級名稱；改 TAG[].name 時同步改這裡
+      '**來源標示** — 徽章依來源分級：官方正式文件、官方技術文件、合作方或使用方聲明、間接來源、媒體轉述。',
     ],
     kpi: [
       { label: '示範指標一', value: '2026 Q4', note: '虛構，示範用' },
@@ -330,118 +319,123 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
       { label: '示範指標三', value: '−5%', note: '虛構，示範用' },
     ],
     actLead: {
-      1: '產品線：跟著最小單位，看它怎麼一步步做出來。',
-      2: '供應鏈：這一步的設備與材料由誰供應。',
+      1: '主線：跟著最小單位，看它一步步經過哪些環節。',
+      2: '支撐層：這一步靠什麼元件、由誰提供。',
     },
     kicker: 'DEMO · SKELETON',
-    lede: '骨架示範：按「下一步」播放每個環節，點圖中任何一塊材料看它的用途。',
+    lede: '骨架示範：按「下一步」播放每個環節，點圖中任何一個元件看它的用途。',
     notice: '圖為示意，非依比例繪製；本頁內容全部虛構，用來展示骨架的每一種欄位。',
     footer: '個人研究筆記，非投資建議。資料查證日 2026-11-07。',
   };
 
-  // 來源：t 為 TAG 的 key
+  // 來源：t 為 TAG 的 key。沒有網路、來源是使用者上傳的檔案時，url 寫 `user-file:<檔名>`（不產生連結，只顯示檔名）
   const SRC = {
-    demo_ar: { t: 'official', label: '示範：公司年報（虛構）', url: 'https://example.com/annual-report' },
-    demo_paper: { t: 'paper', label: '示範：公司員工署名的論文（虛構）', url: 'https://example.com/paper' },
-    demo_vendor: { t: 'vendor', label: '示範：供應商新聞稿（虛構）', url: 'https://example.com/vendor-news' },
+    demo_ar: { t: 'official', label: '示範：主體的官方文件（虛構）', url: 'https://example.com/annual-report' },
+    demo_paper: { t: 'paper', label: '示範：主體成員署名的論文（虛構）', url: 'https://example.com/paper' },
+    demo_vendor: { t: 'vendor', label: '示範：合作方的公告（虛構）', url: 'https://example.com/vendor-news' },
     demo_generic: { t: 'generic', label: '示範：同類技術的教科書說明（虛構）', url: 'https://example.com/textbook' },
     demo_media: { t: 'media', label: '示範：媒體報導（虛構）', url: 'https://example.com/news' },
   };
   // 來源類型；level 為方法檔 3.1 的分級，1 最高
   const TAG = {
-    official: { name: '公司正式文件', level: 1 },
-    paper: { name: '公司技術文件', level: 2 },
-    vendor: { name: '供應商或合作夥伴聲明', level: 3 },
+    official: { name: '官方正式文件', level: 1 },
+    paper: { name: '官方技術文件', level: 2 },
+    vendor: { name: '合作方或使用方聲明', level: 3 },
     generic: { name: '間接來源', level: 4 },
     media: { name: '媒體轉述', level: 5 },
   };
 
-  // 廠商：S＝有公開資料顯示供貨或合作（●）；M＝該類主要廠商（○）
+  // 提供者：S＝有公開資料顯示供貨、合作或採用（●）；M＝該類主要提供者（○）
   const SUP = {
-    demo: { name: '示範類別：製程設備', list: [['示範廠商甲', 'S'], ['示範廠商乙', 'M']] },
+    demo: { name: '示範類別：基礎元件', list: [['示範提供者甲', 'S'], ['示範提供者乙', 'M']] },
   };
 
   const PARTS = {
-    'demo-base': { name: '基板', en: 'Substrate', text: '示範材料：所有元件都建在它上面。' },
-    'demo-film': { name: '薄膜', en: 'Thin film', text: '示範材料：鋪在基板上的一層薄膜。' },
-    'demo-block': { name: '元件', en: 'Device', text: '示範材料：在薄膜上做出來的元件。' },
-    'demo-via': { name: '通孔', en: 'Via', text: '示範材料：上下方向的金屬柱，接在導線的兩端。' },
-    'demo-wire': { name: '導線', en: 'Wire', text: '示範材料：水平方向的金屬導線。' },
+    'demo-base': { name: '起點', en: 'Start', text: '示範元件：流程的第一個環節。' },
+    'demo-film': { name: '處理', en: 'Process', text: '示範元件：起點之後的中間環節。' },
+    'demo-block': { name: '終點', en: 'End', text: '示範元件：流程的最後一個環節。' },
+    'demo-via': { name: '連接點', en: 'Connector', text: '示範元件：跨層的連接點，接在連線的兩端。' },
+    'demo-wire': { name: '連線', en: 'Link', text: '示範元件：沿著紙面走的連線。' },
   };
   const PART_ORDER = ['demo-base', 'demo-film', 'demo-block', 'demo-via', 'demo-wire'];
-  // 材料的色票：CSS 變數名（不含 --），用在圖例與材料說明的色塊
-  const SWATCH = { 'demo-base': 'm-sub', 'demo-film': 'm-ox', 'demo-block': 'm-sd', 'demo-via': 'm-mask', 'demo-wire': 'm-metal' };
+  // 元件的色票：CSS 變數名（不含 --），用在圖例與元件說明的色塊
+  const SWATCH = { 'demo-base': 'm-base', 'demo-film': 'm-mid', 'demo-block': 'm-part', 'demo-via': 'm-port', 'demo-wire': 'm-link' };
 
-  // line：這一幕走哪條線（product 產品線／supply 供應鏈／both 兩條線）
+  // line：這一幕走哪條線。product、supply、both 只是代號，分別對應「主線」「支撐層」「兩條線」（顯示字樣見 LINE）
   const ACTS = [
-    { n: 1, name: '第一幕', title: '做出元件', line: 'product' },
-    { n: 2, name: '第二幕', title: '誰來供應', line: 'supply' },
+    { n: 1, name: '第一幕', title: '走過主線', line: 'product' },
+    { n: 2, name: '第二幕', title: '靠什麼撐起來', line: 'supply' },
   ];
 
   const STEPS = [
-    { n: 1, act: 1, title: '鋪膜與做出元件', badges: ['official', 'generic'], cross: [3],
-      pa: ['①', '側面剖面（示意）'], pb: ['②', '重點數字'],
-      plain: '示範步驟：先在基板上鋪一層薄膜，再在薄膜上做出元件。這一步示範兩拍、交會標籤，以及圖片載入失敗時的替代卡片。',
+    { n: 1, act: 1, title: '流程：從起點經過處理到終點', badges: ['official', 'generic'], cross: [3],
+      pa: ['①', '流程（示意）'], pb: ['②', '重點數字'],
+      plain: '示範步驟：先有起點與處理，再接到終點。這一步示範兩拍、交會標籤，以及圖片載入失敗時的替代卡片。',
       detail: ['示範細節：展開後的補充說明放在這裡，一段一個字串。', '負數一律用 U+2212 減號，例如 −5%。'],
       beats: [
-        { now: '在基板上鋪一層薄膜。示範數字：成本 −5%（虛構）。', a: '基板與薄膜（示意）。', b: '這一拍的重點數字（虛構）。' },
-        { now: '在薄膜上做出元件；右圖示範圖片載入失敗時的替代卡片。', a: '薄膜上的元件（示意）。', b: '圖片載入失敗時，改顯示圖說與來源連結。', pb: ['②', '示範圖片'] },
+        { now: '先有起點與處理。示範數字：成本 −5%（虛構）。', a: '起點與處理（示意）。', b: '這一拍的重點數字（虛構）。' },
+        { now: '接上終點，並用箭頭連起來；右圖示範圖片載入失敗時的替代卡片。', a: '起點、處理、終點與箭頭（示意）。', b: '圖片載入失敗時，改顯示圖說與來源連結。', pb: ['②', '示範圖片'] },
       ],
-      supNote: '示範：這一步不列廠商。',
+      supNote: '示範：這一步不列提供者。',
       sources: ['demo_ar', 'demo_generic'] },
-    { n: 2, act: 1, title: '用導線把元件接起來', badges: ['paper'],
-      pa: ['①', '通孔與導線（示意）'], pb: ['②', '說明'],
-      plain: '示範步驟：兩個通孔各接在導線的一端。左圖的三個元件標了網路（data-net），可以傾印給連接檢查工具比對。',
+    { n: 2, act: 1, title: '用連線把兩個連接點接起來', badges: ['paper'],
+      pa: ['①', '連接點與連線（示意）'], pb: ['②', '說明'],
+      plain: '示範步驟：兩個連接點各接在連線的一端。左圖的三個元件標了網路（data-net），可以傾印給連接檢查工具比對。',
       beats: [
-        { now: '兩個通孔各接在導線的一端，三者屬於同一個網路 n1。', a: '通孔、導線、通孔（示意）。', b: '標了網路的元件可以交給連接檢查工具。' },
+        { now: '兩個連接點各接在連線的一端，三者屬於同一個網路 n1。', a: '連接點、連線、連接點（示意）。', b: '標了網路的元件可以交給連接檢查工具。' },
       ],
-      supNote: '示範：這一步不列廠商。',
+      supNote: '示範：這一步不列提供者。',
       sources: ['demo_paper'] },
-    { n: 3, act: 2, title: '這一步的設備由誰供應', badges: ['vendor', 'media'], cross: [1],
-      pa: ['①', '供應關係（示意）'], pb: ['②', '廠商標示'],
-      plain: '示範步驟：供應鏈這條線在這裡與第一幕交會，說明做出元件的設備由誰供應。',
+    { n: 3, act: 2, title: '這一步的元件由誰提供', badges: ['vendor', 'media'], cross: [1],
+      pa: ['①', '提供關係（示意）'], pb: ['②', '提供者標示'],
+      plain: '示範步驟：支撐層這條線在這裡與第一幕交會，說明這一步的元件由誰提供。',
       beats: [
-        { now: '示範廠商甲供應設備給示範公司。', a: '廠商、公司、產品的關係（示意）。', b: '● 有公開資料；○ 該類主要廠商。' },
+        { now: '示範提供者甲提供元件給示範主體。', a: '提供者、主體、終點的關係（示意）。', b: '● 有公開資料；○ 該類主要提供者。' },
       ],
       sources: ['demo_vendor', 'demo_media'] },
   ];
-  // 每一步列出的廠商類別（SUP 的 key）；沒列的步驟顯示 supNote
+  // 每一步列出的提供者類別（SUP 的 key）；沒列的步驟顯示 supNote
   const STEP_SUP = { 3: ['demo'] };
   STEPS.forEach(s => { if (STEP_SUP[s.n]) s.sup = STEP_SUP[s.n]; });
 
   // 場景：on／off 寫成「步號.拍號」，拍號從 1 起；元件在 on 之後、off 之前顯示，off 留空就一直顯示。
   // 要給連接檢查工具的元件只用 <rect>，並標 id、data-net、data-kind（wire｜via｜node）。
   function buildScene(A, B, { el, R, T, C, card, photo }) {
-    // 步驟 1：基板、薄膜、元件；右圖第 1 拍是數字卡，第 2 拍是一張不存在的圖
-    el(A, 'demo-base', 'rect', R(0, 230, 400, 70), '1.1', '2.1', 'rise');
-    el(A, 'demo-film', 'rect', R(0, 200, 400, 30), '1.1', '2.1', 'grow', 200);
-    el(A, 'demo-block', 'rect', R(140, 130, 120, 70), '1.2', '2.1', 'drop');
-    T(A, 200, 40, '基板、薄膜與元件（示意）', '1.1', '2.1', 'lbl', 'middle');
-    T(A, 200, 120, '元件', '1.2', '2.1', 'lbl-s', 'middle');
-    card('1.1', '1.2', ['示範數字（虛構）', ' ', '成本：−5%', '良率：90%']);
+    // 步驟 1：流程圖。三個框由左到右，框之間用箭頭連起來；右圖第 1 拍是數字卡，第 2 拍是一張不存在的圖
+    el(A, 'demo-base', 'rect', { ...R(12, 115, 100, 70), rx: 8 }, '1.1', '2.1', 'fade');
+    T(A, 62, 155, '起點', '1.1', '2.1', 'lbl', 'middle');
+    el(A, 'demo-film', 'rect', { ...R(150, 115, 100, 70), rx: 8 }, '1.1', '2.1', 'drop', 150);
+    T(A, 200, 155, '處理', '1.1', '2.1', 'lbl', 'middle', 150);
+    el(A, 'demo-block', 'rect', { ...R(288, 115, 100, 70), rx: 8 }, '1.2', '2.1', 'drop');
+    T(A, 338, 155, '終點', '1.2', '2.1', 'lbl', 'middle');
+    C(A, 'ln', 'path', { d: 'M114,150 L140,150' }, '1.2', '2.1', 'fade'); C(A, 'arrow-m', 'polygon', { points: '138,145 148,150 138,155' }, '1.2', '2.1', 'fade');
+    C(A, 'ln', 'path', { d: 'M252,150 L278,150' }, '1.2', '2.1', 'fade', 150); C(A, 'arrow-m', 'polygon', { points: '276,145 286,150 276,155' }, '1.2', '2.1', 'fade', 150);
+    T(A, 200, 40, '流程（示意）', '1.1', '2.1', 'lbl', 'middle');
+    card('1.1', '1.2', ['示範數字（虛構）', ' ', '成本：−5%', '示範數字 B：90%']);
     photo('img/demo-missing.png', '示範圖片：這張圖不存在，用來測試載入失敗時的替代卡片', '1.2', '2.1', 'https://example.com/demo-photo-source');
 
-    // 步驟 2：通孔—導線—通孔，同一個網路 n1；導線兩端都落在通孔內
-    el(A, 'demo-base', 'rect', R(0, 230, 400, 70), '2.1', '3.1');
+    // 步驟 2：連接點—連線—連接點，同一個網路 n1；連線兩端都落在連接點內
+    // data-net 只用在表示實體連接的圖；流程圖的箭頭不標
+    C(A, 'nbox', 'rect', R(0, 230, 400, 70), '2.1', '3.1');
     el(A, 'demo-wire', 'rect', { id: 'demo-w1', 'data-net': 'n1', 'data-kind': 'wire', ...R(100, 140, 200, 10) }, '2.1', '3.1', 'growx', 200);
     el(A, 'demo-via', 'rect', { id: 'demo-v1', 'data-net': 'n1', 'data-kind': 'via', ...R(96, 136, 16, 94) }, '2.1', '3.1', 'drop');
     el(A, 'demo-via', 'rect', { id: 'demo-v2', 'data-net': 'n1', 'data-kind': 'via', ...R(288, 136, 16, 94) }, '2.1', '3.1', 'drop');
-    T(A, 200, 128, '導線', '2.1', '3.1', 'lbl-s', 'middle');
-    T(A, 104, 120, '通孔', '2.1', '3.1', 'lbl-s', 'middle');
-    T(A, 296, 120, '通孔', '2.1', '3.1', 'lbl-s', 'middle');
+    T(A, 200, 128, '連線', '2.1', '3.1', 'lbl-s', 'middle');
+    T(A, 104, 120, '連接點', '2.1', '3.1', 'lbl-s', 'middle');
+    T(A, 296, 120, '連接點', '2.1', '3.1', 'lbl-s', 'middle');
     T(A, 200, 40, '同一個網路 n1（示意）', '2.1', '3.1', 'lbl', 'middle');
-    card('2.1', '3.1', ['左圖三個元件標了 data-net', ' ', '通孔、導線、通孔都屬於網路 n1；', 'dumpScene() 傳回它們的位置', '與大小，交給連接檢查工具']);
+    card('2.1', '3.1', ['左圖三個元件標了 data-net', ' ', '連接點、連線、連接點都屬於網路 n1；', 'dumpScene() 傳回它們的位置', '與大小，交給連接檢查工具']);
 
     // 步驟 3：供應關係
     C(A, 'nbox', 'rect', { x: 12, y: 116, width: 104, height: 68, rx: 8 }, '3.1');
-    T(A, 64, 156, '示範廠商甲', '3.1', null, 'lbl', 'middle');
+    T(A, 64, 156, '示範提供者甲', '3.1', null, 'lbl', 'middle');
     C(A, 'ln', 'path', { d: 'M116,150 L150,150' }, '3.1'); C(A, 'arrow-m', 'polygon', { points: '148,145 158,150 148,155' }, '3.1');
     C(A, 'nbox', 'rect', { x: 160, y: 116, width: 96, height: 68, rx: 8 }, '3.1', null, 'drop', 150);
-    T(A, 208, 156, '示範公司', '3.1', null, 'lbl', 'middle', 150);
+    T(A, 208, 156, '示範主體', '3.1', null, 'lbl', 'middle', 150);
     C(A, 'ln', 'path', { d: 'M256,150 L290,150' }, '3.1', null, 'fade', 300); C(A, 'arrow-m', 'polygon', { points: '288,145 298,150 288,155' }, '3.1', null, 'fade', 300);
     C(A, 'nbox', 'rect', { x: 300, y: 116, width: 88, height: 68, rx: 8 }, '3.1', null, 'drop', 300);
-    T(A, 344, 156, '產品', '3.1', null, 'lbl', 'middle', 300);
-    card('3.1', null, ['設備由誰供應？', ' ', '● 有公開資料：示範廠商甲', '○ 該類主要廠商：示範廠商乙']);
+    T(A, 344, 156, '終點', '3.1', null, 'lbl', 'middle', 300);
+    card('3.1', null, ['元件由誰提供？', ' ', '● 有公開資料：示範提供者甲', '○ 該類主要提供者：示範提供者乙']);
   }
 
   // ==================== 引擎：一般不需要修改 ====================
@@ -478,6 +472,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   const miss = (what, v = '') => { console.error(`walkthrough：${what} 缺值`); return v; };
   const need = (v, what) => (v === undefined || v === null || v === '' ? miss(what) : v);
 
+  let rebuildPrintIfOpen = () => {}; // 列印版開著時，圖片載入失敗要重做快照（見「列印版」一節）
   const A = document.getElementById('svgA');
   const B = document.getElementById('svgB');
   const card = (on, off, lines) => { C(B, 'nbox', 'rect', { x: 20, y: 30, width: 360, height: 240, rx: 8 }, on, off); T(B, 44, 74, lines, on, off); };
@@ -514,6 +509,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     img.addEventListener('error', () => {
       [img, cap].forEach(e => { e.remove(); const i = ALL.indexOf(e); if (i >= 0) ALL.splice(i, 1); });
       fb.forEach(e => { e.style.display = ''; });
+      rebuildPrintIfOpen();
     }, { once: true });
   };
 
@@ -531,14 +527,16 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   const stepName = s => s.label || `步驟 ${s.n}`;
 
   // ---------- 狀態 ----------
-  const LINE = { product: '產品線', supply: '供應鏈', both: '兩條線' };
+  const LINE = { product: '主線', supply: '支撐層', both: '兩條線' };
+  // 提供者在頁面上的稱呼；META.supLabel 選填，預設「提供者」
+  const SUPL = META.supLabel || '提供者';
   let cur = { n: STEPS[0].n, b: 1 };
   let selPart = null;
   let imm = false;
   const $ = id => document.getElementById(id);
   const partOf = id => {
-    const p = PARTS[id] || miss(`材料 ${id}`, {});
-    return { name: need(p.name, `材料 ${id} 的 name`), en: need(p.en, `材料 ${id} 的 en`), text: need(p.text, `材料 ${id} 的 text`) };
+    const p = PARTS[id] || miss(`元件 ${id}`, {});
+    return { name: need(p.name, `元件 ${id} 的 name`), en: need(p.en, `元件 ${id} 的 en`), text: need(p.text, `元件 ${id} 的 text`) };
   };
 
   function renderMeta() {
@@ -546,6 +544,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     $('headline').textContent = need(META.title, 'META.title');
     $('lede').textContent = need(META.lede, 'META.lede');
     $('notice').textContent = need(META.notice, 'META.notice');
+    $('supTitle').textContent = `這一步相關的${SUPL}`;
     const f = $('footer');
     f.textContent = need(META.footer, 'META.footer') + '來源標示：';
     Object.entries(TAG).forEach(([k, v], i) => {
@@ -595,7 +594,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     const box = $('part');
     if (!selPart || !visibleParts().includes(selPart)) {
       selPart = null;
-      box.innerHTML = visibleParts().length ? '<p class="muted">點圖中任何一塊材料，或下方的圖例，看它是什麼、做什麼用。</p>' : '<p class="muted">這一步的圖是說明用的示意，沒有可點選的材料。</p>';
+      box.innerHTML = visibleParts().length ? '<p class="muted">點圖中任何一個元件，或下方的圖例，看它是什麼、做什麼用。</p>' : '<p class="muted">這一步的圖是說明用的示意，沒有可點選的元件。</p>';
     } else {
       const p = partOf(selPart);
       box.innerHTML = `<div class="part-name"><span class="sw" style="background:var(--${swatch(selPart)})"></span>${p.name}</div>
@@ -606,12 +605,12 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     if (imm && selPart) {
       const p = partOf(selPart);
       ip.innerHTML = `<div class="row"><span class="sw" style="background:var(--${swatch(selPart)})"></span>${p.name}
-        <button class="x" type="button" aria-label="關閉材料說明">關閉</button></div><p>${p.text}</p>`;
+        <button class="x" type="button" aria-label="關閉元件說明">關閉</button></div><p>${p.text}</p>`;
       ip.querySelector('.x').addEventListener('click', () => { selPart = null; applySel(); renderPart(); });
     }
     const lg = $('legend'); lg.innerHTML = '';
     const vis = visibleParts();
-    if (!vis.length) { lg.innerHTML = '<span class="muted">這一步的圖沒有可點選的材料。</span>'; }
+    if (!vis.length) { lg.innerHTML = '<span class="muted">這一步的圖沒有可點選的元件。</span>'; }
     vis.forEach(id => {
       const c = document.createElement('button'); c.type = 'button'; c.className = 'chip';
       c.setAttribute('aria-pressed', String(id === selPart));
@@ -621,7 +620,39 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     });
     applySel();
   }
-  function swatch(id) { return need(SWATCH[id], `材料 ${id} 的色票`); }
+  function swatch(id) { return need(SWATCH[id], `元件 ${id} 的色票`); }
+
+  // 來源清單與提供者區的 HTML：互動版與列印版共用。li 帶 data-src，讓產生衍生檔案的腳本對得回來源 key；
+  // url 缺值時不放 href，避免被解析成本機路徑。url 寫 `user-file:<檔名>` 表示來源是使用者提供的檔案：
+  // 不放 href，label 後接「（使用者提供的檔案：<檔名>）」；檔名是空字串視同缺值
+  const USER_FILE = 'user-file:';
+  function sourcesHtml(s) {
+    return (s.sources || miss(`步驟 ${s.n} 的 sources`, [])).map(id => {
+      const o = SRC[id];
+      if (!o) { miss(`來源 ${id}`); return ''; }
+      const url = need(o.url, `來源 ${id} 的 url`);
+      const label = need(o.label, `來源 ${id} 的 label`);
+      const tag = `<span class="t" style="color:var(--tag-${o.t})">${need(TAG[o.t] && TAG[o.t].name, `來源類型 ${o.t}`)}</span>`;
+      if (url.startsWith(USER_FILE)) {
+        const file = url.slice(USER_FILE.length).trim();
+        if (!file) { miss(`來源 ${id} 的 url（${USER_FILE} 後面沒有檔名）`); return `<li data-src="${id}">${tag}<span class="src-label">${label}</span></li>`; }
+        return `<li data-src="${id}" data-file="${esc(file)}">${tag}<span class="src-label">${label}</span><span class="src-note">（使用者提供的檔案：${esc(file)}）</span></li>`;
+      }
+      return `<li data-src="${id}">${tag}<a${url ? ` href="${url}"` : ''} target="_blank" rel="noopener">${label}</a></li>`;
+    }).join('');
+  }
+  function suppliersHtml(s) {
+    const supGroup = g => {
+      const sg = SUP[g] || miss(`${SUPL}類別 ${g}`, {});
+      const list = (sg.list || miss(`${SUPL}類別 ${g} 的 list`, [])).map(([nm, lv], i) =>
+        `<span class="sup ${lv}">${lv === 'S' ? '●' : '○'} ${need(nm, `${SUPL}類別 ${g} 第 ${i + 1} 家的名稱`)}</span>`).join('');
+      return `<div class="supg"><b>${need(sg.name, `${SUPL}類別 ${g} 的 name`)}</b><span>${list}</span></div>`;
+    };
+    return s.sup
+      ? s.sup.map(supGroup).join('')
+        + `<p class="muted">● 有公開資料顯示與${META.subject}有供貨、合作或採用關係（官方名單、雙方公告或媒體報導）　○ 該類主要${SUPL}。名單依類別列出，沒有逐家證明用在這一步${META.supCaveat ? '，' + META.supCaveat : ''}。</p>`
+      : need(s.supNote, `步驟 ${s.n} 的 sup 或 supNote`);
+  }
 
   function renderText() {
     const s = stepOf(cur.n);
@@ -656,26 +687,8 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     $('svgA').setAttribute('aria-label', pa[1]); $('svgB').setAttribute('aria-label', pb[1]);
     $('detailWrap').hidden = !s.detail;
     $('detail').innerHTML = (s.detail || []).map(p => `<p>${p}</p>`).join('');
-    const src = $('sources'); src.innerHTML = '';
-    (s.sources || miss(`步驟 ${s.n} 的 sources`, [])).forEach(id => {
-      const o = SRC[id];
-      if (!o) { miss(`來源 ${id}`); return; }
-      // data-src 讓產生衍生成品的腳本對得回來源 key；url 缺值時不放 href，避免被解析成本機路徑
-      const li = document.createElement('li'); li.dataset.src = id;
-      const url = need(o.url, `來源 ${id} 的 url`);
-      li.innerHTML = `<span class="t" style="color:var(--tag-${o.t})">${need(TAG[o.t] && TAG[o.t].name, `來源類型 ${o.t}`)}</span><a${url ? ` href="${url}"` : ''} target="_blank" rel="noopener">${need(o.label, `來源 ${id} 的 label`)}</a>`;
-      src.appendChild(li);
-    });
-    const supGroup = g => {
-      const sg = SUP[g] || miss(`廠商類別 ${g}`, {});
-      const list = (sg.list || miss(`廠商類別 ${g} 的 list`, [])).map(([nm, lv], i) =>
-        `<span class="sup ${lv}">${lv === 'S' ? '●' : '○'} ${need(nm, `廠商類別 ${g} 第 ${i + 1} 家的名稱`)}</span>`).join('');
-      return `<div class="supg"><b>${need(sg.name, `廠商類別 ${g} 的 name`)}</b><span>${list}</span></div>`;
-    };
-    $('suppliers').innerHTML = s.sup
-      ? s.sup.map(supGroup).join('')
-        + `<p class="muted">● 有公開資料顯示供貨給${META.subject}或與${META.subject}合作（供應商獎、官方名單、雙方新聞稿或媒體報導）　○ 該類主要廠商。名單依類別列出，沒有逐家證明用在這一步${META.supCaveat ? '，' + META.supCaveat : ''}。</p>`
-      : need(s.supNote, `步驟 ${s.n} 的 sup 或 supNote`);
+    $('sources').innerHTML = sourcesHtml(s);
+    $('suppliers').innerHTML = suppliersHtml(s);
 
     document.querySelectorAll('.dot').forEach(d => {
       const n = Number(d.dataset.n);
@@ -693,11 +706,9 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   }
 
   // 內部的 b 是拍號，從 1 起，與場景的「步號.拍號」一致
-  function go(n, b) {
-    cur = { n, b };
-    renderScene(); renderText(); renderPart();
-    try { history.replaceState(null, '', '#s' + n); } catch (e) { /* 部分環境不允許改網址 */ }
-  }
+  function show(n, b) { cur = { n, b }; renderScene(); renderText(); renderPart(); }
+  function setHash(h) { try { history.replaceState(null, '', h); } catch (e) { /* 部分環境不允許改網址 */ } }
+  function go(n, b) { show(n, b); setHash('#s' + n); }
   // 依 STEPS 陣列順序前後移動
   function next() {
     const s = stepOf(cur.n), i = STEPS.indexOf(s);
@@ -720,6 +731,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   $('prev').addEventListener('click', prev);
   document.addEventListener('keydown', ev => {
     if (ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    if (printing) return;
     if (ev.key === 'ArrowRight') { ev.preventDefault(); next(); }
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); prev(); }
     if (ev.key === 'Escape' && imm) { ev.preventDefault(); setImm(false); }
@@ -760,12 +772,96 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   });
   $('panels').addEventListener('pointercancel', () => { touchStart = null; });
 
+  // ---------- 列印版 ----------
+  // 每一步的每一拍攤平成一塊：標題、拍號、now、兩張示意圖的快照與圖說；每一步第一拍之後接一次
+  // 白話說明、細節、來源與提供者區。內容在進入時才產生、離開時清空，所以不影響互動版的 DOM id。
+  let printing = false;
+  let printSaved = null;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // 示意圖快照：複製目前的 SVG，拿掉 id（避免和互動版重複）、尚未顯示與被隱藏的元件、選取狀態
+  function snapshot(svg) {
+    const c = svg.cloneNode(true);
+    c.removeAttribute('id');
+    c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    c.querySelectorAll('.el').forEach(e => {
+      if (!e.classList.contains('on') || e.style.display === 'none') e.remove();
+      else e.classList.remove('sel');
+    });
+    return c.outerHTML;
+  }
+  function buildPrint() {
+    const pv = $('printView');
+    const saved = { cur: { ...cur }, selPart };
+    selPart = null;
+    const html = [`<div class="pv-bar"><p>列印版：請用瀏覽器直接開啟這個檔案（不要在對話的預覽視窗裡）再按「列印」，目的地選「另存為 PDF」。</p>`
+      + `<button class="btn ghost" id="printBack" type="button">回到互動版</button></div>`,
+      `<h1 class="pv-doc-title">${esc(need(META.title, 'META.title'))}</h1>`,
+      `<p class="muted">${esc(META.subtitle || '')}</p>`];
+    STEPS.forEach(s => {
+      const act = ACTS.find(a => a.n === s.act) || { name: '', title: '' };
+      const total = s.beats.length;
+      html.push(`<section class="pv-step" data-step="${s.n}"><h2 class="pv-step-title"><small>${esc(act.name)}・${esc(act.title)}</small>`
+        + `${esc(stepName(s))}　${esc(s.title)}</h2>`);
+      const text = `<div class="pv-text"><p>${esc(s.plain || '')}</p>`
+        + (s.detail && s.detail.length ? `<h4>細節</h4>${s.detail.map(d => `<p>${d}</p>`).join('')}` : '')
+        + `<h4>資料來源</h4><ol class="src">${sourcesHtml(s)}</ol>`
+        + `<h4>這一步相關的${esc(SUPL)}</h4><div class="pv-sup">${suppliersHtml(s)}</div></div>`;
+      s.beats.forEach((beat, i) => {
+        show(s.n, i + 1);
+        const pa = beat.pa || s.pa || ['', ''], pb = beat.pb || s.pb || ['', ''];
+        html.push(`<div class="pv-beat" data-step="${s.n}" data-beat="${i + 1}"><div class="pv-beat-head">${esc(stepName(s))}　第 ${i + 1}／${total} 拍</div>`
+          + `<p class="pv-now">${esc(beat.now || '')}</p><div class="pv-figs">`
+          + `<figure class="pv-fig"><div class="pv-fig-title">${esc(pa[0])} ${esc(pa[1])}</div><div class="svgbox">${snapshot(A)}</div><p class="pv-cap">${esc(beat.a || '')}</p></figure>`
+          + `<figure class="pv-fig"><div class="pv-fig-title">${esc(pb[0])} ${esc(pb[1])}</div><div class="svgbox">${snapshot(B)}</div><p class="pv-cap">${esc(beat.b || '')}</p></figure>`
+          + `</div></div>`);
+        if (i === 0) html.push(text);
+      });
+      html.push('</section>');
+    });
+    pv.innerHTML = html.join('');
+    $('printBack').addEventListener('click', () => setPrint(false));
+    selPart = saved.selPart;
+    show(saved.cur.n, saved.cur.b);
+  }
+  function setPrint(on) {
+    on = !!on;
+    if (on === printing) return;
+    const root = document.documentElement;
+    if (on) {
+      if (imm) setImm(false);
+      printSaved = { theme: root.getAttribute('data-theme'), cur: { ...cur } };
+      root.setAttribute('data-theme', 'light'); // 紙上一律用淺色
+      printing = true;
+      buildPrint();
+      document.body.classList.add('printing');
+      $('printView').hidden = false;
+      $('printBtn').setAttribute('aria-pressed', 'true');
+      setHash('#print');
+      window.scrollTo(0, 0);
+    } else {
+      printing = false;
+      document.body.classList.remove('printing');
+      const pv = $('printView'); pv.hidden = true; pv.innerHTML = '';
+      if (printSaved.theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', printSaved.theme);
+      $('printBtn').setAttribute('aria-pressed', 'false');
+      go(printSaved.cur.n, printSaved.cur.b);
+      $('printBtn').focus();
+    }
+  }
+  $('printBtn').addEventListener('click', () => setPrint(!printing));
+  // 圖片載入失敗後，替代卡片才會出現；列印版開著時要重做快照
+  rebuildPrintIfOpen = () => { if (printing) buildPrint(); };
+
   function fromHash() {
     const m = /^#s(\d+)$/.exec(location.hash);
     const n = m ? Number(m[1]) : NaN;
     return stepOf(n) ? n : STEPS[0].n;
   }
-  window.addEventListener('hashchange', () => { const n = fromHash(); if (n !== cur.n) go(n, 1); });
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#print') { setPrint(true); return; }
+    if (printing) setPrint(false);
+    const n = fromHash(); if (n !== cur.n) go(n, 1);
+  });
 
   // ---------- 場景傾印：給連接檢查工具讀 ----------
   // 回傳目前顯示中、帶 data-net 的元件；座標是 getBBox() 的 viewBox 單位。只支援 <rect>。
@@ -781,7 +877,9 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
 
   renderMeta();
   buildRail();
+  const startInPrint = location.hash === '#print';
   go(fromHash(), 1);
+  if (startInPrint) setPrint(true);
 
   // 對外介面：go(n, b) 的 b 是 beats 陣列索引，從 0 起
   window.walkthrough = {
@@ -792,6 +890,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
       go(n, b + 1);
     },
     setImmersive(on) { setImm(!!on); },
+    setPrint,
     dumpScene,
   };
 })();

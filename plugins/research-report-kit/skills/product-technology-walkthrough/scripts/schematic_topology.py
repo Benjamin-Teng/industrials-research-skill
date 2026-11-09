@@ -1,9 +1,9 @@
-"""示意圖連接關係檢查：從互動頁逐拍傾印帶 `data-net` 的矩形，檢查導線、通孔的連接是否合理。
+"""示意圖連接關係檢查：從互動頁逐拍傾印帶 `data-net` 的矩形，檢查連線、連接點的連接是否合理。
 
 用法：python schematic_topology.py <互動頁.html> [--step N --beat B]
 
 - 元件標 `data-net`（網路名）與 `data-kind`（wire／via／node，省略視為 node），且只能是 `<rect>`。
-- 檢查四種問題：懸空端點、短路、過近、孤立通孔。純函式 `gap`、`check`、`connection_table` 不需瀏覽器。
+- 檢查四種問題：懸空端點、短路、過近、孤立連接點。純函式 `gap`、`check`、`connection_table` 不需瀏覽器。
 - 只有 CLI 才會啟動 headless chromium，以 `walkthrough.go()` 切到每一拍，再呼叫 `dumpScene()`。
 - exit code：1＝任一拍有問題；0＝沒有問題且至少一拍有標註元件；2＝受檢的拍全都沒有標註元件
   （不算通過）；3＝用法或頁面錯誤（找不到步驟、頁面 JS 例外、標了 `data-net` 卻被略過的元件）。
@@ -40,7 +40,7 @@ Issue = TypedDict("Issue", {"kind": str, "ids": list[str], "detail": str})
 DANGLING = "懸空端點"
 SHORT = "短路"
 NEAR = "過近"
-ISOLATED_VIA = "孤立通孔"
+ISOLATED_VIA = "孤立連接點"
 
 NO_NET_MESSAGE = "沒有標註網路的元件"
 _SKIPPED_PREFIX = "walkthrough：data-net 只支援"
@@ -62,7 +62,7 @@ def _touching(box: Box, boxes: list[Box], tol: float) -> list[Box]:
 
 def _dangling(wire: Box, contacts: list[Box], stub: float) -> str | None:
     if len(contacts) < 2:
-        return f"只有 {len(contacts)} 個接觸，導線需要兩端都接上"
+        return f"只有 {len(contacts)} 個接觸，連線需要兩端都接上"
     horizontal = wire["w"] >= wire["h"]
     start, length = (wire["x"], wire["w"]) if horizontal else (wire["y"], wire["h"])
     end = start + length

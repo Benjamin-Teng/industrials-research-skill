@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.8.0 — 2026-11-09
+
+**技術拆解**放寬為任何主題（公司產品、技術、系統、流程），Claude Code、Claude Desktop、Codex 都能用，環境缺的能力依方法檔 5.4 降級後交付。
+
+起因是使用者要在 Claude Desktop 用這個 skill 研究非公司的主題。Desktop 不能派 agent，沙箱也不保證有 Chromium 與 pandoc；
+而 description 與骨架示範內容帶著前例的形狀，會把新主題帶偏。這一版把範圍、用語與環境分流一起改掉。
+
+### 變更
+
+- **範圍放寬**：skill 從「公司主力產品」放寬為任何主題；`research-report-output` 的 E 型路由與 B 型分界同步改寫。
+- **用語改名**：產品技術拆解 → 技術拆解；產品線 → 主線；供應鏈（作為第二條線）→ 支撐層；廠商（泛稱）→ 提供者；
+  五級來源改用新名稱（官方正式文件、官方技術文件、合作方或使用方聲明、間接來源、媒體轉述）。
+  互動頁 `META.supLabel` 可把提供者改回「廠商」。skill 識別名、報告類型 `產品技術研究` 不變。
+- **description 去掉案例**，並控制在 200 字元內。
+- **取消 Codex 只做蒐集的分工**，改為方法檔 5.4「依環境能力分流」：依環境有沒有某項能力決定做法，不看產品名稱。
+- **`market`、`ticker` 在 E 型改為選填**，主題不是公司時可留空；E 型檔名主體可用主題名。
+- **骨架示範內容改中性**：步驟 1 改成流程圖，用語中性，刪掉示範用不到的前例樣式；步驟、元件與圖要從主題本身推出。
+- **成品資料夾預設位置改為工作目錄**，使用者有指定時用指定的位置。
+- **`methodology_version` 維持 `product-technology-v1`**：五級來源的判斷方式與其他規則不變，只改名稱與範圍，舊成品仍成立。
+- **Layer 1 方法檔**：兩處指向本 skill 的用語改為「技術拆解」。
+
+### 新增
+
+- **列印版**：互動頁的「列印版」把每一步的每一拍攤平成一頁，供瀏覽器另存 PDF；
+  有 headless Chromium 時由 `scripts/print_pdf.py` 自動產生；沒有時由使用者用瀏覽器直接開啟檔案、按列印版另存 PDF。
+- **PDF 與 md 依序判斷**（方法檔 5.4）：依序看 Chromium、`research-report-output`、pandoc，停在第一個符合的情況。
+- **來源規則補充**：使用者提供的檔案可當來源，沒有網址時 `url` 寫 `user-file:<檔名>`；模型知識不算來源，沒有文件支撐的說法標「未查證」。官方部落格、維護者署名回覆、提案文件的分級位置寫進 3.1。
+- **自審步驟**（方法檔 4.5）：不能派 agent 的環境照四個步驟自審，成品標「單一對話自審」。
+- **`research-report-output` 第六章降級表**加一列 E 型：缺 pandoc、Chromium 或 `research-report-output` 時依方法檔 5.4 降級，並在交付訊息註明；鐵則 1 與第七章指向這一列。
+- **根 README 新增「Claude Desktop／claude.ai」安裝小節**（官方說明，查證日 2026-11-09）。
+  `research-report-output` 能否被同時上傳的 `product-technology-walkthrough` 跨 skill 呼叫：待查證。
+
 ## v1.7.0 — 2026-11-07
 
 新增**產品技術拆解**：第六個 skill `product-technology-walkthrough`，替投資人拆解一家公司主力產品的技術細節，

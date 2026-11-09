@@ -20,11 +20,22 @@
 > 之後拿新版：`/plugin marketplace update research-tools`，再 `/reload-plugins`。
 > 第三方 marketplace 預設不自動更新；要開自動更新，在 `/plugin` 的 Marketplaces 分頁打開。
 
+### Claude Desktop／claude.ai
+
+查證日 2026-11-09，依官方說明 [Using Skills in Claude](https://support.claude.com/en/articles/12512180-using-skills-in-claude) 與 [Creating custom skills](https://support.claude.com/en/articles/12512198-creating-custom-skills)：
+
+1. 在 Settings > Capabilities 開啟「Code execution and file creation」（新版介面叫「Create and edit files」）。
+2. 把 skill 資料夾壓成 ZIP。ZIP 的根就是 skill 資料夾本身，資料夾名與 skill 名一致（例如 `product-technology-walkthrough/`）。
+3. 到 Customize > Skills，按「+」> Create skill > Upload a skill，上傳 ZIP。
+
+每個 skill 各自上傳。`product-technology-walkthrough` 單獨上傳就能跑，PDF 改用互動頁的列印版產生。
+一起上傳 `research-report-output` 時，是否能跨 skill 呼叫它的腳本：待查證。
+
 ### Codex
 
 #### VS Code／Codex IDE（推薦）
 
-Codex IDE extension 目前不支援完整 plugin，但支援獨立 skill。本 plugin 沒有 MCP、connector 或 hook，所以用這條路可取得目前全部功能。六個 skill 各自獨立，要哪個裝哪個（`product-technology-walkthrough` 的 md 與 PDF 交付依賴 `research-report-output`，用它時兩個都裝）；在 Codex 對話框貼上：
+Codex IDE extension 目前不支援完整 plugin，但支援獨立 skill。本 plugin 沒有 MCP、connector 或 hook，所以用這條路可取得目前全部功能。六個 skill 各自獨立，要哪個裝哪個（`product-technology-walkthrough` 的機構風 md 與 PDF 依賴 `research-report-output`；只裝本 skill 時用列印版產 PDF）；在 Codex 對話框貼上：
 
 ```text
 $skill-installer 請從 https://github.com/Benjamin-Teng/industrials-research-skill/tree/main/plugins/research-report-kit/skills/research-report-output 安裝 research-report-output skill
@@ -91,7 +102,7 @@ codex plugin add research-report-kit@research-tools
 |---|---|
 | `research-report-output` | 格式與交付：檔名、front matter、章節骨架、F1–F5 排版鐵則、PDF 產檔、三種輸出模式 |
 | `business-industry-analysis` | 企業與產業分析：營收來源與單位經濟、逐營收來源 SWOT、產業鏈與利潤池、同業替代與護城河；不評價股價 |
-| `product-technology-walkthrough` | 產品技術拆解：跟著產品最小單位走一遍，說明產品線與供應鏈怎麼跑、來源分級、示意圖審查；互動頁在 Claude Code 生成，不評價股價；依賴 `research-report-output` |
+| `product-technology-walkthrough` | 技術拆解：任何主題（公司產品、技術、系統、流程）跟著最小單位走一遍，說明主線與支撐層怎麼跑、來源分級、示意圖審查；依環境能力分流（Claude Code、Claude Desktop、Codex 都能跑），不評價股價 |
 | `equity-valuation-discipline` | 內容紀律：價格隱含預期與預期差、模型路由、內在價值／期末價格／持有期報酬分離、R/R 與示範機率、決策門檻、發布前檢查 |
 | `product-cycle-rotation` | 產業掃描：product cycle 五問、T-18～T+6 時間軸、channel check SOP |
 | `price-routing` | 取價路由：偵測可用行情工具 → 依市場選路 → 無 MCP 時退回 yfinance |

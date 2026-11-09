@@ -85,7 +85,7 @@ def test_split_items():
     assert split_items("短句 1、2、3") == ["短句 1、2、3"]
 
 
-def test_badge_class_matches_n2_mapping():
+def test_badge_class_follows_level_mapping():
     assert [badge_class(i) for i in range(1, 6)] == ["l1", "l1", "l2", "l2", "l3"]
 
 
@@ -120,16 +120,18 @@ def test_output_structure_follows_skeleton(tmp_path):
     fm = yaml.safe_load(text.split("---")[1])
     assert fm["methodology_version"] == "product-technology-v1"
     assert "## 閱讀說明" in text
-    assert "## 第一幕　做出元件" in text and "## 第二幕　誰來供應" in text
-    assert "產品線：跟著最小單位" in text  # actLead[1]
-    assert "### 步驟 1／3　鋪膜與做出元件" in text
+    assert "## 第一幕　走過主線" in text and "## 第二幕　靠什麼撐起來" in text
+    assert "主線：跟著最小單位" in text  # actLead[1]
+    assert "### 步驟 1／3　流程：從起點經過處理到終點" in text
     # 骨架共 4 拍：s01-1、s01-2、s02-1、s03-1
     for name in ("s01-1", "s01-2", "s02-1", "s03-1"):
         assert f"![](pdf-img/demo/{name}.png)" in text
         assert (tmp_path / "pdf-img" / "demo" / f"{name}.png").stat().st_size > 0
-    assert "示範廠商甲" in text and "<span class=\"tag l1\">公司正式文件</span>" in text
-    assert "● 有公開資料顯示供貨給示範公司或與示範公司合作" in text
-    assert "示範：這一步不列廠商。" in text
+    assert "示範提供者甲" in text and "<span class=\"tag l1\">官方正式文件</span>" in text
+    assert "● 有公開資料顯示與示範主體有供貨、合作或採用關係" in text
+    assert "示範：這一步不列提供者。" in text
+    assert "#### 相關提供者" in text and "| 類別 | 提供者 |" in text
+    assert "market:" not in text.split("---")[1] and "ticker:" not in text.split("---")[1]
     # 預設收合的 <details> 內容也要抓得到
     assert "示範細節：展開後的補充說明" in text
 
@@ -247,16 +249,16 @@ def test_publish_refuses_target_that_is_not_a_direct_child_of_pdf_img(tmp_path, 
 
 
 # 來源缺值：骨架第 1 步的 sources 是 ['demo_ar', 'demo_generic']
-AR = "demo_ar: { t: 'official', label: '示範：公司年報（虛構）', url: 'https://example.com/annual-report' }"
+AR = "demo_ar: { t: 'official', label: '示範：主體的官方文件（虛構）', url: 'https://example.com/annual-report' }"
 
 
 @pytest.mark.parametrize(
     ("replacement", "message"),
     [
         ((AR, "demo_ar: { t: 'official', url: 'https://example.com/annual-report' }"), "step 1.1: 來源 demo_ar 缺 label"),
-        ((AR, "demo_ar: { t: 'official', label: '示範：公司年報（虛構）' }"), "step 1.1: 來源 demo_ar 缺 url"),
+        ((AR, "demo_ar: { t: 'official', label: '示範：主體的官方文件（虛構）' }"), "step 1.1: 來源 demo_ar 缺 url"),
         (
-            (AR, "demo_ar: { t: 'official', label: '示範：公司年報（虛構）', url: 'annual-report.html' }"),
+            (AR, "demo_ar: { t: 'official', label: '示範：主體的官方文件（虛構）', url: 'annual-report.html' }"),
             "step 1.1: 來源 demo_ar 的 url 不是 http(s)",
         ),
         (("sources: ['demo_ar', 'demo_generic'] }", "sources: ['demo_ar', 'demo_nope'] }"), "step 1.1: 來源 demo_nope 不在 SRC"),
@@ -270,18 +272,46 @@ def test_source_defect_raises(tmp_path, replacement, message):
     assert not (tmp_path / "out" / "x.md").exists()
 
 
+def test_user_file_source_becomes_plain_text_with_file_name(tmp_path):
+    page = copy_skeleton(
+        tmp_path / "src", replacements=((AR, AR.replace("https://example.com/annual-report", "user-file:annual-report.pdf")),)
+    )
+    with launch("chromium") as browser:
+        text = build(page, tmp_path / "out", "x.md", browser=browser).read_text(encoding="utf-8")
+    assert '- <span class="tag l1">官方正式文件</span> 示範：主體的官方文件（虛構）（使用者提供的檔案：annual-report.pdf）' in text
+    assert "[示範：主體的官方文件（虛構）]" not in text
+
+
+def test_user_file_source_with_empty_name_raises(tmp_path):
+    page = copy_skeleton(tmp_path / "src", replacements=((AR, AR.replace("https://example.com/annual-report", "user-file:")),))
+    with launch("chromium") as browser, pytest.raises(ValueError, match=re.escape("step 1.1: 來源 demo_ar 缺 url")):
+        build(page, tmp_path / "out", "x.md", browser=browser)
+    assert not (tmp_path / "out" / "x.md").exists()
+
+
+def test_missing_research_report_output_gives_one_line_error(tmp_path, monkeypatch, capsys):
+    """模組載入不依賴 research-report-output；缺少時 main() 印一行錯誤、exit 非 0，不丟 traceback。"""
+    monkeypatch.setattr(build_walkthrough_md, "_FA_CHECK", tmp_path / "nope" / "fa_check.py")
+    monkeypatch.setattr(build_walkthrough_md, "_fa_cache", None)
+    code = build_walkthrough_md.main(["build_walkthrough_md.py", str(tmp_path / "w.html"), str(tmp_path / "out"), "x.md"])
+    err = capsys.readouterr().err
+    assert code == 1
+    assert err.strip() == "找不到同一個 plugin 內的 research-report-output，無法產 md；PDF 改用 scripts/print_pdf.py"
+    assert not (tmp_path / "out").exists()
+
+
 def test_supplier_caption_kept_verbatim(tmp_path):
-    """META.supCaveat 只出現在頁面的廠商區；md 要有那一段說明的完整原文。"""
+    """META.supCaveat 只出現在頁面的提供者區；md 要有那一段說明的完整原文。"""
     caveat = "也沒有任何一家明確指出供應示範產品"
     page = copy_skeleton(
         tmp_path / "src",
-        replacements=(("    subject: '示範公司',\n", f"    subject: '示範公司',\n    supCaveat: '{caveat}',\n"),),
+        replacements=(("    subject: '示範主體',\n", f"    subject: '示範主體',\n    supCaveat: '{caveat}',\n"),),
     )
     with launch("chromium") as browser:
         text = build(page, tmp_path / "out", "demo.md", browser=browser).read_text(encoding="utf-8")
     full = (
-        "● 有公開資料顯示供貨給示範公司或與示範公司合作（供應商獎、官方名單、雙方新聞稿或媒體報導）"
-        f"　○ 該類主要廠商。名單依類別列出，沒有逐家證明用在這一步，{caveat}。"
+        "● 有公開資料顯示與示範主體有供貨、合作或採用關係（官方名單、雙方公告或媒體報導）"
+        f"　○ 該類主要提供者。名單依類別列出，沒有逐家證明用在這一步，{caveat}。"
     )
     assert f"> {full}" in text
 
@@ -391,3 +421,54 @@ def test_cli_accepts_relative_paths(tmp_path):
     r = _run_cli(["walkthrough.html", ".", "rel.md"], tmp_path)
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "rel.md").is_file() and (tmp_path / "pdf-img" / "rel" / "s01-1.png").is_file()
+
+
+def test_front_matter_omits_empty_optional_market_and_ticker():
+    meta = {**META_SAMPLE, "market": "", "ticker": None}
+    text = front_matter(meta)
+    fm = yaml.safe_load(text.strip().strip("-"))
+    assert "market" not in fm and "ticker" not in fm
+    assert fm["title"] == META_SAMPLE["title"]
+    absent = {k: v for k, v in META_SAMPLE.items() if k not in ("market", "ticker")}
+    assert front_matter(absent) == text
+
+
+def test_md_without_market_and_ticker_has_neither_in_front_matter(tmp_path):
+    with launch("chromium") as browser:
+        md = build(copy_skeleton(tmp_path), tmp_path, "demo.md", browser=browser)
+    front = md.read_text(encoding="utf-8").split("---")[1]
+    assert "market" not in front and "ticker" not in front
+
+
+def test_md_with_market_and_ticker_keeps_them(tmp_path):
+    page = copy_skeleton(
+        tmp_path,
+        replacements=(("    subject: '示範主體',\n", "    subject: '示範主體',\n    market: 'TW',\n    ticker: 'TWSE:0000',\n"),),
+    )
+    with launch("chromium") as browser:
+        md = build(page, tmp_path / "out", "demo.md", browser=browser)
+    fm = yaml.safe_load(md.read_text(encoding="utf-8").split("---")[1])
+    assert fm["market"] == "TW" and fm["ticker"] == "TWSE:0000"
+
+
+def test_sup_label_flows_into_md(tmp_path):
+    page = copy_skeleton(
+        tmp_path / "src", replacements=(("    subject: '示範主體',\n", "    subject: '示範主體',\n    supLabel: '廠商',\n"),)
+    )
+    with launch("chromium") as browser:
+        text = build(page, tmp_path / "out", "demo.md", browser=browser).read_text(encoding="utf-8")
+    assert "#### 相關廠商" in text and "| 類別 | 廠商 |" in text
+    assert "該類主要廠商。" in text
+    assert "#### 相關提供者" not in text and "| 類別 | 提供者 |" not in text
+
+
+def test_blank_supplier_name_error_uses_sup_label(tmp_path):
+    page = copy_skeleton(
+        tmp_path / "src",
+        replacements=(
+            ("    subject: '示範主體',\n", "    subject: '示範主體',\n    supLabel: '廠商',\n"),
+            ("name: '示範類別：基礎元件', list: [['示範提供者甲', 'S']", "name: '示範類別：基礎元件', list: [[null, 'S']"),
+        ),
+    )
+    with launch("chromium") as browser, pytest.raises(ValueError, match="廠商類別 .* 有空白的廠商名稱"):
+        build(page, tmp_path / "out", "demo.md", browser=browser)

@@ -1,7 +1,7 @@
-"""結構測試：產品技術拆解 skill（product-technology-walkthrough）。
+"""結構測試：技術拆解 skill（product-technology-walkthrough）。
 
 方法檔是這個 skill 的單一來源；本檔守的是它的章節結構、來源分級、禁用來源清單只定義一次、
-示意圖審查標準，以及 SKILL.md 與 Codex 介面的交接點。
+示意圖審查標準，以及 SKILL.md 的環境分流與 Codex 介面。
 """
 
 from __future__ import annotations
@@ -30,7 +30,8 @@ HEADINGS = [
     "## 七、限制",
     "## 八、治理",
 ]
-LEVELS = ["公司正式文件", "公司技術文件", "供應商或合作夥伴聲明", "間接來源", "媒體轉述"]
+LEVELS = ["官方正式文件", "官方技術文件", "合作方或使用方聲明", "間接來源", "媒體轉述"]
+FORBIDDEN_EXAMPLES = ["晶圓", "網路請求", "N2", "Cloudflare", "台積電", "NET"]
 
 
 def section(text: str, heading: str) -> str:
@@ -135,13 +136,38 @@ def test_skill_description():
         assert banned not in fm["description"]
 
 
-def test_skill_has_codex_handoff_section():
-    codex = section((PTW / "SKILL.md").read_text(encoding="utf-8"), "## Codex 端")
-    assert "Codex 只做蒐集與整合" in codex
-    for deliverable in ("每幕證據檔", "廠商名單", "每幕審查紀錄"):
-        assert deliverable in codex, deliverable
-    assert re.search(r"齊備(就|即)停", codex)
-    assert re.search(r"互動頁、md、PDF[^。]*交給 Claude Code", codex)
+def test_skill_has_environment_section():
+    skill = (PTW / "SKILL.md").read_text(encoding="utf-8")
+    env = section(skill, "## 依環境分流")
+    assert "5.4" in env
+    rows = [
+        ln
+        for ln in section(METHOD.read_text(encoding="utf-8"), "### 5.4 依環境能力分流").splitlines()
+        if ln.startswith("|")
+    ]
+    body = "\n".join(rows)
+    data_rows = rows[2:]  # 去掉表頭與分隔線
+    assert len(data_rows) >= 5
+    for word in ("派獨立 agent", "headless Chromium", "列印版"):
+        assert word in body, word
+
+
+def test_skill_description_within_200_chars():
+    assert len(frontmatter(PTW / "SKILL.md")["description"]) <= 200
+
+
+def test_no_precedent_examples_in_skill_and_method_body():
+    method = METHOD.read_text(encoding="utf-8")
+    body = method[: method.index("## 八、治理")]
+    texts = {
+        "SKILL.md": (PTW / "SKILL.md").read_text(encoding="utf-8"),
+        "openai.yaml": (PTW / "agents" / "openai.yaml").read_text(encoding="utf-8"),
+        "method 一至七章": body,
+    }
+    for name, text in texts.items():
+        for word in FORBIDDEN_EXAMPLES:
+            assert word not in text, (name, word)
+    assert "交給 Claude Code" not in texts["SKILL.md"]
 
 
 def test_openai_yaml_states_collect_and_integrate():
