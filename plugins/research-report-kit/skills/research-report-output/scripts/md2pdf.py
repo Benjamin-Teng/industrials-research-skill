@@ -68,35 +68,266 @@ DISCLAIMER = ("本報告為個人研究筆記，非投資建議，不構成任�
               "報告內市場數據以封面所列基準日為準，其後之價格變動未反映於本文結論。")
 
 
+class FrontMatterError(ValueError):
+    """front matter 讀不出來；產檔器據此停止，不用預設封面頂替。"""
+
+
+class RenderError(RuntimeError):
+    """渲染結果不完整（例如圖片載入失敗、頁面載入逾時）；不輸出 PDF。"""
+
+
+class BrowserLaunchError(RuntimeError):
+    """Chromium 啟動不了（多半是沒執行 playwright install chromium）。"""
+
+
+# 缺套件時的一行提示，依 output-spec 第六章降級表
+_MISSING_PACKAGE_HINT = {
+    "playwright": ("缺少 playwright 套件：先 pip install playwright --break-system-packages，"
+                   "再 playwright install chromium；仍失敗可用 --keep-html 保留 HTML 交付，並註明 PDF 未產出"),
+    "pypdf": "缺少 pypdf 套件（合併封面、目錄與內文用）：pip install pypdf --break-system-packages",
+}
+
+
 # ---------------------------------------------------------------- front matter
+class _StringLoader(yaml.SafeLoader):
+    """純量一律保留成字串，只認 null。
+
+    front matter 的值全是要原樣印在封面的文字：`ticker: 0050` 在 YAML 1.1 是八進位 40，
+    `version: 1.10` 是浮點 1.1，`date` 會變成 date 物件。這裡不做這些轉換。
+    """
+
+
+_StringLoader.yaml_implicit_resolvers = {
+    first: [(tag, rx) for tag, rx in resolvers if tag == "tag:yaml.org,2002:null"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+
+_FRONT_MATTER = re.compile(r"---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.DOTALL)
+# YAML 的 key：任何非空白、非 YAML 指示字元開頭的字（含中文 key「標題: …」），後接半形冒號
+_YAML_KEY_LINE = re.compile(r"^[^\s#:\-?\[\]{},&*!|>'\"%@`][^:\n]*?[ \t]*:(?:[ \t]|$)")
+
+
 def split_front_matter(text: str):
-    if not text.startswith("---"):
+    """拆出開頭的 YAML front matter；BOM 與前置空行不影響辨識。
+
+    沒有 front matter 時回傳 ({}, text)。看得到 front matter 卻讀不出來（未閉合、
+    YAML 語法錯、不是 key: value 對照表）時 raise FrontMatterError。
+    """
+    stripped = text.lstrip("﻿")
+    stripped = stripped[len(stripped) - len(stripped.lstrip(" \t\r\n")):]
+    if not re.match(r"---[ \t]*\r?\n", stripped):
         return {}, text
-    m = re.match(r"^---\s*\n(.*?)\n---\s*\n?", text, re.DOTALL)
+    m = _FRONT_MATTER.match(stripped)
     if not m:
-        return {}, text
-    meta = yaml.safe_load(m.group(1)) or {}
-    return meta, text[m.end():]
+        first = next((ln for ln in stripped.splitlines()[1:] if ln.strip()), "")
+        if _YAML_KEY_LINE.match(first):
+            raise FrontMatterError("front matter 開頭的 --- 沒有對應的結尾 ---")
+        return {}, text  # 開頭的 --- 只是分隔線
+    try:
+        meta = yaml.load(m.group(1), Loader=_StringLoader)  # SafeLoader 子類別，不建構任意物件
+    except yaml.YAMLError as exc:
+        raise FrontMatterError(f"front matter 的 YAML 無法解析：{exc}") from exc
+    if meta is None:
+        meta = {}
+    if not isinstance(meta, dict):
+        raise FrontMatterError("front matter 必須是 key: value 對照表")
+    return meta, stripped[m.end():]
 
 
 # ---------------------------------------------------------------- md -> html
+# pandoc markdown 預設開著一批會把「一般文字」改寫成別的結構的擴充。逐一評估後，四份模板與範例
+# 都沒用到的全部關掉（關掉前後轉出的 HTML 逐份比對；有差異的兩項是既有的錯誤轉換）：
+#   yaml_metadata_block  內文的「--- / 文字 / ---」被當 metadata 整段吞掉（front matter 由本檔自己切）
+#   multiline_tables、simple_tables、grid_tables  「--- / 文字 / ---」與一排短橫線變成表格
+#   pandoc_title_block   front matter 後第一行以 % 開頭被吞成標題
+#   citations            「@6.8 兆」變成引用（範例 T1 表原本就被轉錯）
+#   tex_math_dollars     兩個 NT$ 之間被當成數學式（範例 6.2 表頭原本就被轉錯）
+#   subscript、superscript、line_blocks、raw_tex、latex_macros、definition_lists、inline_notes、
+#   table_captions、example_lists
+# fancy_lists 保留：它多認「1)」「(1)」「(a)」「i.」這類報告常用的清單編號，清單項文字照常顯示；
+# 但編號樣式會依 <ol type> 呈現，「1)」「(1)」在 PDF 上顯示成「1.」，括號不會保留。
+# fa_check 的段落與標題判定以這個格式的實測結果為準。
+_PANDOC_FORMAT = (
+    "markdown"
+    "-yaml_metadata_block-multiline_tables-simple_tables-grid_tables-pandoc_title_block"
+    "-example_lists-citations-tex_math_dollars-subscript-superscript-line_blocks-raw_tex"
+    "-latex_macros-definition_lists-inline_notes-table_captions"
+    "+pipe_tables+fenced_divs+task_lists+footnotes+raw_html+strikeout+auto_identifiers"
+)
+
+# 放錯位置的 front matter：內文裡以 --- 包起來、第一行是 front matter 欄位（output-spec 第二章）的區塊
+_FRONT_MATTER_KEYS = (
+    "title|subtitle|type|market|ticker|version|date|price_asof|author|framework|methodology_version"
+    "|research_question|as_of|strategy_type|holding_horizon_months|forecast_horizon_years|valuation_methods"
+    "|expectations_status|decision_status|decision_policy_source|edge_status|rating|footer_right"
+    "|disclaimer|baseline_of|kpi"
+)
+_FRONT_MATTER_KEY_LINE = re.compile(rf"^(?:{_FRONT_MATTER_KEYS})[ \t]*:(?:[ \t]|$)")
+_DASH_LINE = re.compile(r"^ {0,3}---[ \t]*$")
+
+
+def check_misplaced_front_matter(md_body: str) -> None:
+    """內文裡出現長得像 front matter 的 --- 區塊時 raise：front matter 必須在檔案開頭。
+
+    放錯位置的 front matter 不會被當成 metadata，會在 PDF 變成一段文字或標題，封面則退回預設值。
+    """
+    lines = md_body.split("\n")
+    fence: str | None = None
+    for i, line in enumerate(lines):
+        opener = _MD_FENCE.match(line)
+        if fence is not None:
+            if opener and line.strip().startswith(fence) and set(line.strip()) == {fence[0]}:
+                fence = None
+            continue
+        if opener:
+            fence = opener.group(1)
+            continue
+        if not _DASH_LINE.match(line) or i + 1 >= len(lines) or not _FRONT_MATTER_KEY_LINE.match(lines[i + 1]):
+            continue
+        for j in range(i + 1, len(lines)):
+            if not lines[j].strip():
+                break
+            if _DASH_LINE.match(lines[j]):
+                keys = sorted({m.group(0).split(":")[0].strip() for k in range(i + 1, j)
+                               if (m := _FRONT_MATTER_KEY_LINE.match(lines[k]))})
+                raise FrontMatterError(
+                    f"內文第 {i + 1} 行起有放錯位置的 front matter（欄位：{'、'.join(keys)}）；"
+                    "front matter 必須放在檔案開頭，前面只能有空行")
+
+
 def md_to_html(md_body: str) -> str:
     if not shutil.which("pandoc"):
         sys.exit("找不到 pandoc，請先安裝（apt-get install -y pandoc）")
-    fmt = ("markdown+pipe_tables+fenced_divs+task_lists+footnotes"
-           "+tex_math_dollars+raw_html+strikeout+auto_identifiers")
     p = subprocess.run(
-        ["pandoc", "-f", fmt, "-t", "html5", "--no-highlight", "--wrap=none"],
-        input=md_body, capture_output=True, text=True, encoding="utf-8", check=False,
+        ["pandoc", "-f", _PANDOC_FORMAT, "-t", "html5", "--no-highlight", "--wrap=none"],
+        input=protect_table_code_pipes(md_body), capture_output=True, text=True,
+        encoding="utf-8", check=False,
     )
     # encoding 必填：不指定時 text=True 會走 locale.getpreferredencoding()。
     # Linux／macOS 容器多半是 UTF-8 所以不會出事，但中文 Windows 是 cp950、
     # 西文 Windows 是 cp1252，兩者都編不出報告裡到處都有的 − ≤ ≥ → 而拋
-    # UnicodeEncodeError（Windows 開了 UTF-8 mode 則不受影響）。本檔其餘 IO
-    # 都已明寫 utf-8，唯獨這裡漏掉，才會只在部分環境炸。
+    # UnicodeEncodeError（Windows 開了 UTF-8 mode 則不受影響）。
     if p.returncode != 0:
         sys.exit(f"pandoc 轉檔失敗：\n{p.stderr}")
-    return p.stdout
+    return p.stdout.replace(_PIPE_MARK, "|")
+
+
+# pipe table 儲存格 code span 裡的 `\|` 先換成這個私用區字元，pandoc 轉完再換回 `|`。
+# pandoc 的 pipe_tables 靠 `\|` 判斷不切欄，但 code span 裡的反斜線會原樣留在輸出；
+# GFM 的規則是格內的 `\|` 一律還原成 `|`。在 Markdown 這一側處理，raw HTML 表格與 fence 不受影響。
+_PIPE_MARK = ""
+_MD_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_CONTAINER = re.compile(r"^(?:[ \t]*>)*[ \t]*")  # 引述前綴與縮排（清單裡的表格）
+_UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+_DELIMITER_CELL = re.compile(r"\s*:?-+:?\s*")
+_MD_CODE_SPAN = re.compile(r"(?<!\\)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+def _container_end(line: str) -> int:
+    m = _CONTAINER.match(line)
+    return m.end() if m else 0
+
+
+def _row_cells(content: str) -> list[str]:
+    body = content.strip().removeprefix("|")
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    return _UNESCAPED_PIPE.split(body)
+
+
+def _is_table_start(header: str, delimiter: str) -> bool:
+    if not (_UNESCAPED_PIPE.search(header) and _UNESCAPED_PIPE.search(delimiter)):
+        return False
+    cells = _row_cells(delimiter)
+    return all(_DELIMITER_CELL.fullmatch(c) for c in cells) and len(cells) == len(_row_cells(header))
+
+
+_LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)(?:[ \t]+|$)")
+
+
+def protect_table_code_pipes(md: str) -> str:
+    """只處理 pandoc 真的會轉成 pipe table 的區塊。
+
+    不動的：fence 與縮排 4 格的程式碼區塊（清單內容除外）、raw HTML 表格，以及段落後面
+    沒空行就接的「假表格」——pandoc 會把它併進段落，不是表格。
+    """
+    lines = md.split("\n")
+    contents = [line[_container_end(line):] for line in lines]
+    fence: str | None = None
+    in_table = False
+    in_list = False
+    prev_blank = True
+    for i, content in enumerate(contents):
+        raw = lines[i]
+        was_blank, prev_blank = prev_blank, not raw.strip()
+        if _LIST_ITEM.match(raw):
+            in_list = True
+        elif raw.strip() and not raw[:1].isspace() and was_blank:
+            in_list = False
+        opener = _MD_FENCE.match(content)
+        if fence is not None:
+            if opener and content.strip().startswith(fence) and set(content.strip()) == {fence[0]}:
+                fence = None
+            continue
+        if opener:
+            fence, in_table = opener.group(1), False
+            continue
+        if not in_table:
+            indented_code = was_blank and not in_list and re.match(r"(?: {4}|\t)", raw)
+            previous = contents[i - 1].strip() if i > 0 else ""
+            after_paragraph = not was_blank and previous != "" and not previous.startswith("#")
+            in_table = (not indented_code and not after_paragraph and i + 1 < len(lines)
+                        and _is_table_start(content, contents[i + 1]))
+        elif not (content.strip() and _UNESCAPED_PIPE.search(content)):
+            in_table = False
+        if in_table:
+            fixed = _MD_CODE_SPAN.sub(
+                lambda m: m.group(1) + m.group(2).replace("\\|", _PIPE_MARK) + m.group(1), content)
+            lines[i] = lines[i][: len(lines[i]) - len(content)] + fixed
+    return "\n".join(lines)
+
+
+_TABLE = re.compile(r"<table\b.*?</table>", re.DOTALL)
+_CELL = re.compile(r"(<t[dh]\b[^>]*>)(.*?)(</t[dh]>)", re.DOTALL)
+
+
+LONG_TOKEN = 24     # 不含空白的 ASCII 串超過這個長度才加斷點
+_WBR_EVERY = 16     # 沒有標點可斷時，每隔幾個字元補一個斷點
+_LONG_ASCII = re.compile(rf"[\x21-\x3b\x3d\x3f-\x7e]{{{LONG_TOKEN + 1},}}")
+_ENTITY_OR_CHAR = re.compile(r"&(?:#\d+|#x[0-9A-Fa-f]+|[A-Za-z]+);|.", re.DOTALL)
+_BREAK_AFTER = set("/.-_?&=#:,;")
+
+
+def _insert_wbr(token: str) -> str:
+    out, run = [], 0
+    for piece in _ENTITY_OR_CHAR.findall(token):
+        out.append(piece)
+        run += 1
+        char = html.unescape(piece)
+        if char in _BREAK_AFTER or run >= _WBR_EVERY:
+            out.append("<wbr>")
+            run = 0
+    if out and out[-1] == "<wbr>":
+        out.pop()
+    return "".join(out)
+
+
+def break_long_tokens(body: str) -> str:
+    """在表格儲存格裡的長網址、長識別字加 `<wbr>` 斷點，只加斷點、不改字元。
+
+    表格採自動欄寬，每欄至少是最長「不可斷字串」的寬度；一條長網址就會把表格撐出
+    A4 版面，超出的部分被裁掉。用 CSS `overflow-wrap: anywhere` 也能斷，但它會讓
+    所有儲存格的最小寬度變成一個字元，寬表裡的短數值（NT$3,809.96）也會被拆行。
+    """
+    def fix_text(segment: str) -> str:
+        return _LONG_ASCII.sub(lambda m: _insert_wbr(m.group(0)), segment)
+
+    def fix_cell(m):
+        parts = re.split(r"(<[^>]+>)", m.group(2))
+        inner = "".join(p if p.startswith("<") else fix_text(p) for p in parts)
+        return m.group(1) + inner + m.group(3)
+
+    return _TABLE.sub(lambda t: _CELL.sub(fix_cell, t.group(0)), body)
 
 
 def normalise_divs(body: str) -> str:
@@ -138,6 +369,13 @@ def build_toc(body: str):
         for lvl, hid, txt in items
     )
     return body, f'<section class="toc"><h2>目錄</h2><ul>{lis}</ul></section>'
+
+
+def build_body(md_body: str):
+    """內文 Markdown → (內文 HTML, 目錄 HTML)；不含 KPI 卡。"""
+    body = normalise_divs(md_to_html(md_body))
+    body = break_long_tokens(body)
+    return build_toc(body)
 
 
 # ---------------------------------------------------------------- cover / kpi
@@ -189,7 +427,7 @@ def cover_html(meta: dict) -> str:
   {baseline}
   <div class="cover-meta">
     <table>{trs}</table>
-    <div class="cover-disclaimer">{meta.get("disclaimer", DISCLAIMER)}</div>
+    <div class="cover-disclaimer">{html.escape(str(meta.get("disclaimer") or DISCLAIMER))}</div>
   </div>
 </section>"""
 
@@ -211,13 +449,26 @@ FOOTER_TPL = """
 </div>"""
 
 
-def render_pdf(html_str: str, out: Path, footer: str | None, base_dir: Path):
+# img.decode() 對載入失敗的圖片會 reject；沒有固有尺寸的 SVG 仍會 resolve，不誤判
+BROKEN_IMAGES_JS = """async () => {
+  const broken = [];
+  for (const img of document.images) {
+    if (!img.getAttribute('src')) continue;
+    try { await img.decode(); } catch (e) { broken.push(img.getAttribute('src')); }
+  }
+  return broken;
+}"""
+
+
+def render_pdf(html_str: str, out: Path, footer: str | None, base_dir: Path, timeout_s: float = 30):
     """把 HTML 渲染成 PDF。
 
     中間 HTML 寫在 base_dir（報告所在目錄）：瀏覽器以「被載入檔案所在目錄」解析
     相對路徑，寫到系統暫存目錄的話，報告裡 `![](fig.png)` 這類相對引用會變破圖，
     而且不丟例外。不用 `<base href>` 是因為它會讓 `#fn1` 等頁內錨點改指向別的文件。
     """
+    from playwright.sync_api import Error as PlaywrightError
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
     from playwright.sync_api import sync_playwright
     with tempfile.NamedTemporaryFile("w", suffix=".html", prefix=".md2pdf-", dir=base_dir,
                                      delete=False, encoding="utf-8") as f:
@@ -225,10 +476,24 @@ def render_pdf(html_str: str, out: Path, footer: str | None, base_dir: Path):
         tmp = Path(f.name)
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            try:
+                browser = pw.chromium.launch(headless=True)
+            except PlaywrightError as exc:
+                raise BrowserLaunchError(str(exc).strip().splitlines()[0]) from exc
             page = browser.new_page()
             # as_uri() 處理 Windows 磁碟代號與路徑中的空白、中文
-            page.goto(tmp.as_uri(), wait_until="networkidle")
+            try:
+                page.goto(tmp.as_uri(), wait_until="networkidle", timeout=timeout_s * 1000)
+            except PlaywrightTimeoutError as exc:
+                browser.close()
+                raise RenderError(
+                    f"頁面載入逾時（{timeout_s:g} 秒）：通常是遠端圖片或字型連不上、或伺服器不回應；"
+                    "改用本機檔案，或以 --timeout 放寬，未產出 PDF") from exc
+            broken = page.evaluate(BROKEN_IMAGES_JS)
+            if broken:
+                browser.close()
+                raise RenderError("以下圖片載入失敗（路徑錯誤或檔案不存在），未產出 PDF：\n"
+                                  + "\n".join(f"  - {src}" for src in broken))
             page.emulate_media(media="print")
             page.pdf(
                 path=str(out), format="A4", print_background=True,
@@ -277,15 +542,33 @@ def main():
     ap.add_argument("--no-cover", action="store_true")
     ap.add_argument("--no-toc", action="store_true")
     ap.add_argument("--keep-html", action="store_true")
+    ap.add_argument("--timeout", type=float, default=30, help="頁面載入逾時秒數（預設 30）")
     a = ap.parse_args()
+    if not a.timeout > 0:  # 也擋掉 nan
+        sys.exit(f"md2pdf：--timeout 必須是正數（秒），收到 {a.timeout:g}")
 
     src = Path(a.md).resolve()
     out = Path(a.out).resolve() if a.out else src.with_suffix(".pdf")
-    meta, body_md = split_front_matter(src.read_text(encoding="utf-8"))
+    if not src.is_file():
+        sys.exit(f"md2pdf：找不到輸入檔 {src}")
+    if out == src:
+        sys.exit(f"md2pdf：輸出路徑與輸入檔相同，會覆寫原始 md：{out}（-o 請指定 .pdf 檔）")
+    if out.is_dir():
+        sys.exit(f"md2pdf：輸出路徑是既有目錄：{out}（-o 請指定 .pdf 檔，不是目錄）")
+    if out.suffix.lower() != ".pdf":
+        sys.exit(f"md2pdf：輸出路徑必須以 .pdf 結尾：{out}")
+    if not out.parent.is_dir():
+        sys.exit(f"md2pdf：輸出目錄不存在 {out.parent}")
+    try:
+        meta, body_md = split_front_matter(src.read_text(encoding="utf-8"))
+        check_misplaced_front_matter(body_md)
+    except (OSError, UnicodeDecodeError) as exc:
+        sys.exit(f"md2pdf：讀不到 {src}：{exc}")
+    except FrontMatterError as exc:
+        sys.exit(f"md2pdf：{src.name}：{exc}")
     css = CSS_PATH.read_text(encoding="utf-8")
 
-    body = normalise_divs(md_to_html(body_md))
-    body, toc = build_toc(body)
+    body, toc = build_body(body_md)
     body = kpi_html(meta.get("kpi")) + body
 
     front_parts = []
@@ -294,32 +577,51 @@ def main():
     if not a.no_toc and toc:
         front_parts.append(toc)
 
-    tmpdir = Path(tempfile.mkdtemp())
     footer = FOOTER_TPL.format(
-        left=html.escape(str(meta.get("title", ""))[:42]),
-        right=html.escape(str(meta.get("footer_right", "個人研究筆記 · 非投資建議"))),
+        left=html.escape(str(meta.get("title") or "")[:42]),
+        right=html.escape(str(meta.get("footer_right") or "個人研究筆記 · 非投資建議")),
     )
-    pdfs = []
+    jobs = []  # (html, 檔名, 頁尾)
     if front_parts:
-        f_html = wrap(css, "".join(front_parts))
-        f_pdf = tmpdir / "front.pdf"
-        render_pdf(f_html, f_pdf, None, src.parent)
-        pdfs.append(f_pdf)
-        if a.keep_html:
-            (src.parent / (src.stem + ".front.html")).write_text(f_html, encoding="utf-8")
-
-    b_html = wrap(css, body)
-    b_pdf = tmpdir / "body.pdf"
-    render_pdf(b_html, b_pdf, footer, src.parent)
-    pdfs.append(b_pdf)
+        jobs.append((wrap(css, "".join(front_parts)), "front", None))
+    jobs.append((wrap(css, body), "body", footer))
     if a.keep_html:
-        (src.parent / (src.stem + ".body.html")).write_text(b_html, encoding="utf-8")
+        # 渲染之前就寫：缺 Chromium 時 HTML 仍可交付（output-spec 第六章降級路徑）
+        for page_html, name, _ in jobs:
+            (src.parent / f"{src.stem}.{name}.html").write_text(page_html, encoding="utf-8")
 
-    if len(pdfs) == 1:
-        shutil.copy(pdfs[0], out)
-    else:
-        merge(pdfs, out)
-    shutil.rmtree(tmpdir, ignore_errors=True)
+    # 套件在寫完 --keep-html 之後才檢查：缺套件時 HTML 仍可交付；缺 pypdf 只在需要合併時才擋
+    needed = ["playwright"] + (["pypdf"] if len(jobs) > 1 else [])
+    for package in needed:
+        try:
+            __import__("playwright.sync_api" if package == "playwright" else package)
+        except ImportError:
+            sys.exit(f"md2pdf：{_MISSING_PACKAGE_HINT[package]}")
+    from playwright.sync_api import Error as PlaywrightError
+
+    kept = "已保留 --keep-html 的 HTML" if a.keep_html else "可加 --keep-html 保留 HTML 交付"
+    tmpdir = Path(tempfile.mkdtemp())
+    try:
+        pdfs = []
+        for page_html, name, page_footer in jobs:
+            pdf = tmpdir / f"{name}.pdf"
+            render_pdf(page_html, pdf, page_footer, src.parent, a.timeout)
+            pdfs.append(pdf)
+        if len(pdfs) == 1:
+            shutil.copy(pdfs[0], out)
+        else:
+            merge(pdfs, out)
+    except BrowserLaunchError as exc:
+        sys.exit(f"md2pdf：Chromium 無法啟動：先試 playwright install chromium；仍失敗{kept}，"
+                 f"並註明 PDF 未產出（output-spec 第六章）。原因：{exc}")
+    except RenderError as exc:
+        sys.exit(f"md2pdf：{exc}")
+    except PlaywrightError as exc:
+        sys.exit(f"md2pdf：Chromium 渲染失敗；{kept}。原因：{str(exc).strip().splitlines()[0]}")
+    except OSError as exc:
+        sys.exit(f"md2pdf：寫不出 {out}：{exc}")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
     print(f"✓ 已產出 {out}  ({out.stat().st_size/1024:.0f} KB)")
 
 

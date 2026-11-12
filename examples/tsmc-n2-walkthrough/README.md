@@ -43,10 +43,14 @@ repo 是公開的，第三方圖片不放進來。以下只在正式版：
 流程見方法檔 5.2，第一步是互動頁轉 md 與截圖（`<skill>` 指 `plugins/research-report-kit/skills/product-technology-walkthrough`）：
 
 ```bash
-uv run python <skill>/scripts/build_walkthrough_md.py <互動頁.html> <輸出資料夾> <md 檔名>
+uv run python <skill>/scripts/build_walkthrough_md.py <互動頁.html> <輸出資料夾> <md 檔名> --allow-missing-images
 ```
 
-截圖會寫到輸出資料夾下 `pdf-img` 資料夾裡、以 md 檔名（去副檔名）命名的子資料夾，每個版本各一個。在這個資料夾重產時，三張官方圖的截圖會是替代卡片。
+截圖會寫到輸出資料夾下 `pdf-img` 資料夾裡、以 md 檔名（去副檔名）命名的子資料夾，每個版本各一個。
+
+- 這個資料夾沒有附圖，腳本預設遇到載入失敗的圖片會停止並列出是哪幾張；加上 `--allow-missing-images`
+  才會照樣產出，三張官方圖的截圖會是替代卡片，腳本會在訊息裡列出來。
+- 這份互動頁是舊引擎做的。重產前照方法檔 8.2 在 `META` 加 `supLabel: '廠商'`，md 的標題才會和頁面上的說明一致。
 
 ## 連接檢查
 

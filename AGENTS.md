@@ -42,7 +42,7 @@ Linux／macOS 把 `.venv/Scripts/` 換成 `.venv/bin/`，去掉 `.exe`。
 宣稱完成前，下列全部要 0 error，且**輸出要實際貼出來**：
 
 - `ruff check` 與 `ty check`（改了 `.py` 時）
-- `pytest tests/`（全數通過；數字以當場輸出為準）。瀏覽器測試要實際執行時加 `REQUIRE_BROWSER=1`，缺瀏覽器就失敗而不是 skip，skipped 須為 0
+- `pytest tests/`（全數通過；數字以當場輸出為準）。瀏覽器測試要實際執行時加 `REQUIRE_BROWSER=1`，缺瀏覽器或 `pandoc` 就失敗而不是 skip，skipped 須為 0
 - `npx --yes markdownlint-cli2 "plugins/research-report-kit/**/*.md" "README.md"`（改了 `.md` 時）
 - `claude plugin validate .`（改了 manifest 時）
 - **表格欄數上限 7 欄**——這不是 lint 規則，lint 抓不到，PDF 版面會擠壓。

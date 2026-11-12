@@ -884,17 +884,36 @@ def test_solve_scalar_parameter_no_solution_in_range_still_detected_after_fix() 
 
 
 def test_solve_scalar_parameter_residual_tol_controls_acceptance() -> None:
-    """residual_tol 是獨立於 tol（區間寬度）的參數：放寬它能讓原本被拒絕的候選根過關。"""
+    """residual_tol 是獨立於 tol（區間寬度）的參數：放寬它能讓原本被拒絕的候選根過關。
+
+    用陡峭的直線示範：區間收斂到 tol 內之後，殘差仍是「斜率 × 殘留寬度」，
+    預設容差下被拒絕；放寬 residual_tol 後同一個真根通過。
+    """
+
+    def f(x: float) -> float:
+        return 1e5 * (x - 0.37)
+
+    default_result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0, tol=1e-9)
+    assert default_result.status == "unconverged"
+
+    loose_result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0, tol=1e-9, residual_tol=1e-3)
+    assert loose_result.status == "single_candidate"
+    assert loose_result.value == pytest.approx(0.37, abs=1e-6)
+
+
+def test_solve_scalar_parameter_loose_residual_tol_does_not_turn_a_jump_into_a_root() -> None:
+    """跳點無根的函式：把 residual_tol 放寬到兩側平台都達標，整段每一點都「夠好」，
+    那是不可識別，不得因此把跳點回報成候選。
+    """
 
     def f(x: float) -> float:
         return -2e-6 if x < 0.5 else 3e-6
 
-    default_result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0)
-    assert default_result.status == "unconverged"
+    assert vm.solve_scalar_parameter(f, lo=0.0, hi=1.0).status == "unconverged"
 
     loose_result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0, residual_tol=5e-6)
-    assert loose_result.status == "single_candidate"
-    assert loose_result.value == pytest.approx(0.5, abs=1e-6)
+    assert loose_result.status == "unconverged"
+    assert loose_result.value is None
 
 
 def test_solve_scalar_parameter_residual_tol_default_is_documented_1e_minus_6() -> None:
@@ -1136,13 +1155,29 @@ def test_solve_scalar_parameter_flat_even_root_with_sufficient_max_iter_still_fo
 
     確保defect 1 的修法只是拒絕「未收斂就接受」，不是連正常情況也一併
     拒絕了——這是本次修正唯一允許的行為緊縮，不得波及正常收斂案例。
+
+    v1.8.1 起殘差容差要配合函式的量級：這個函式在預設 `residual_tol=1e-6`
+    下，0.42 兩側 ±0.0316（超過一格）的每一點殘差都達標，屬於不可識別，
+    見下一個測試。把容差調到 1e-9（達標區半寬 0.001）後才是正常收斂案例。
     """
     result = vm.solve_scalar_parameter(
-        lambda x: 0.001 * (x - 0.42) ** 2, lo=0.0, hi=1.0
+        lambda x: 0.001 * (x - 0.42) ** 2, lo=0.0, hi=1.0, residual_tol=1e-9
     )
     assert result.status == "single_candidate"
     assert result.value == pytest.approx(0.42, abs=1e-6)
     assert result.unresolved_intervals == 0
+
+
+def test_solve_scalar_parameter_flat_even_root_is_not_identified_at_default_residual_tol() -> None:
+    """同一個平坦偶重根、預設殘差容差：黃金分割搜尋會收斂到 0.42，但 0.42 兩側一格寬處
+    的殘差（9.8e-7）仍在容差內——「夠好」的區域超過兩格寬，不得回報 0.42 這個點估計。
+    """
+    result = vm.solve_scalar_parameter(lambda x: 0.001 * (x - 0.42) ** 2, lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.value is None
+    assert result.candidates == ()
+    assert result.residual is not None
+    assert abs(result.residual) <= 1e-6
 
 
 # ============================================================
@@ -1464,3 +1499,558 @@ def test_solve_scalar_parameter_rejects_nan_and_inf_bounds() -> None:
         vm.solve_scalar_parameter(lambda x: x, lo=_NAN, hi=1.0)
     with pytest.raises(ValueError):
         vm.solve_scalar_parameter(lambda x: x, lo=0.0, hi=_INF)
+
+
+# ============================================================
+# v1.8.1：全專案掃描發現的缺陷
+# ============================================================
+
+# --- 負成長：不得自動把營收縮減當成資本回收（valuation-paths.md 4.2） ---
+
+
+def test_reinvestment_rejects_negative_growth_without_capital_recovery_assumption() -> None:
+    """成長為負時 `k × ΔRevenue` 是負的；沒給資本回收假設就必須拒絕計算。"""
+    with pytest.raises(ValueError, match="資本回收"):
+        vm.reinvestment(revenue_prev=100, growth=-0.2, k=2)
+
+
+def test_reinvestment_negative_growth_uses_explicit_capital_recovery_rate() -> None:
+    """明示回收比例後，負再投資＝回收比例 × k × ΔRevenue；0 代表全數沉沒。"""
+    assert vm.reinvestment(100, -0.2, 2, capital_recovery_rate=0.0) == pytest.approx(0.0)
+    assert vm.reinvestment(100, -0.2, 2, capital_recovery_rate=0.25) == pytest.approx(-10.0)
+    assert vm.reinvestment(100, -0.2, 2, capital_recovery_rate=1.0) == pytest.approx(-40.0)
+
+
+def test_reinvestment_capital_recovery_rate_does_not_change_non_negative_growth() -> None:
+    assert vm.reinvestment(100, 0.10, 2, capital_recovery_rate=0.0) == pytest.approx(20.0)
+    assert vm.reinvestment(100, 0.0, 2) == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("rate", [-0.1, 1.1, math.nan, math.inf])
+def test_reinvestment_rejects_capital_recovery_rate_outside_unit_interval(rate: float) -> None:
+    with pytest.raises(ValueError):
+        vm.reinvestment(100, -0.2, 2, capital_recovery_rate=rate)
+
+
+@pytest.mark.parametrize("growth", [-1.0, -1.5])
+def test_reinvestment_rejects_growth_at_or_below_negative_100_percent(growth: float) -> None:
+    """成長率 ≤ −100% 代表當期營收 ≤ 0，落在結果域之外。"""
+    with pytest.raises(ValueError, match="-100%"):
+        vm.reinvestment(100, growth, 2, capital_recovery_rate=1.0)
+
+
+def test_fade_rejects_negative_growth_year_without_capital_recovery_assumption() -> None:
+    with pytest.raises(ValueError, match="資本回收"):
+        vm.fade_enterprise_value(
+            growth_rates=[-0.10, -0.05, 0.02],
+            nopat_margin_path=[0.10, 0.10, 0.10],
+            k=0.5,
+            wacc=0.09,
+        )
+
+
+def test_fade_rejects_negative_terminal_growth_without_capital_recovery_assumption() -> None:
+    """終值起算的下一期也適用同一條規則。"""
+    with pytest.raises(ValueError, match="資本回收"):
+        vm.fade_enterprise_value(
+            growth_rates=[0.02, -0.03],
+            nopat_margin_path=[0.10, 0.10],
+            k=0.5,
+            wacc=0.09,
+        )
+
+
+def test_fade_negative_growth_with_zero_recovery_gives_no_reinvestment_credit() -> None:
+    """回收比例 0：負成長年的 FCFF 等於 NOPAT，不因營收縮減而增加。"""
+    result = vm.fade_enterprise_value(
+        growth_rates=[-0.10, -0.05, 0.02],
+        nopat_margin_path=[0.10, 0.10, 0.10],
+        k=0.5,
+        wacc=0.09,
+        capital_recovery_rate=0.0,
+    )
+    for year in result.years[:2]:
+        assert year.reinvestment == pytest.approx(0.0)
+        assert year.fcff == pytest.approx(year.nopat)
+    assert result.years[2].reinvestment > 0
+
+    full = vm.fade_enterprise_value(
+        growth_rates=[-0.10, -0.05, 0.02],
+        nopat_margin_path=[0.10, 0.10, 0.10],
+        k=0.5,
+        wacc=0.09,
+        capital_recovery_rate=1.0,
+    )
+    assert full.enterprise_value > result.enterprise_value
+
+
+@pytest.mark.parametrize("growth", [-1.0, -1.5])
+def test_fade_rejects_growth_at_or_below_negative_100_percent(growth: float) -> None:
+    with pytest.raises(ValueError, match="-100%"):
+        vm.fade_enterprise_value(
+            growth_rates=[growth, 0.02],
+            nopat_margin_path=[0.10, 0.10],
+            k=0.5,
+            wacc=0.09,
+            capital_recovery_rate=1.0,
+        )
+
+
+# --- 定義域外一律 ValueError，不得漏出 ZeroDivisionError／OverflowError ---
+
+
+@pytest.mark.parametrize("rate", [-1.0, -1.5])
+def test_fade_rejects_wacc_at_or_below_negative_100_percent(rate: float) -> None:
+    with pytest.raises(ValueError, match="折現率"):
+        vm.fade_enterprise_value(
+            growth_rates=[0.05, 0.02], nopat_margin_path=[0.2, 0.2], k=1.0, wacc=rate
+        )
+
+
+def test_fade_discount_overflow_is_value_error() -> None:
+    with pytest.raises(ValueError):
+        vm.fade_enterprise_value(
+            growth_rates=[0.02] * 400, nopat_margin_path=[0.2] * 400, k=1.0, wacc=10.0
+        )
+
+
+@pytest.mark.parametrize("rate", [-1.0, -1.5])
+def test_terminal_value_rejects_discount_rate_at_or_below_negative_100_percent(
+    rate: float,
+) -> None:
+    with pytest.raises(ValueError, match="折現率"):
+        vm.terminal_value(cf_next=1.0, discount_rate=rate, g_perpetual=-2.0)
+
+
+def test_annualized_return_overflow_is_value_error() -> None:
+    with pytest.raises(ValueError):
+        vm.annualized_return(1.0, 1e-4)
+
+
+@pytest.mark.parametrize("tax_rate", [-0.1, 1.5])
+def test_wacc_rejects_tax_rate_outside_unit_interval(tax_rate: float) -> None:
+    with pytest.raises(ValueError, match="稅率"):
+        vm.wacc(0.1, 0.06, 50, 50, tax_rate)
+
+
+# --- R/R 與損益兩平的輸入範圍 ---
+
+
+def test_reward_risk_returns_none_when_upside_not_above_entry() -> None:
+    """上檔情境不高於進場價：不作正向報酬風險比解讀（7.4 寫的是「高於」），不得回傳負值或 0。"""
+    assert vm.reward_risk(p_upside=90, p_entry=100, p_downside=70) is None
+    assert vm.reward_risk(p_upside=100, p_entry=100, p_downside=70) is None
+    assert vm.reward_risk(p_upside=100.5, p_entry=100, p_downside=70) == pytest.approx(0.5 / 30)
+
+
+@pytest.mark.parametrize("p_entry", [0.0, -1.0])
+def test_reward_risk_rejects_non_positive_entry_price(p_entry: float) -> None:
+    with pytest.raises(ValueError, match="進場價"):
+        vm.reward_risk(p_upside=5, p_entry=p_entry, p_downside=-10)
+
+
+@pytest.mark.parametrize(("gain", "loss"), [(0.3, -0.1), (-0.1, 0.3)])
+def test_breakeven_probability_binary_rejects_negative_gain_or_loss(
+    gain: float, loss: float
+) -> None:
+    with pytest.raises(ValueError):
+        vm.breakeven_probability_binary(gain=gain, loss=loss, cost=0.0)
+
+
+# --- 反解器：殘差在一整段都達標時，自變數並沒有被識別出來（3.3） ---
+
+
+def test_solve_scalar_parameter_flat_bowl_without_root_is_not_a_candidate() -> None:
+    """整段 |f| 都在殘差容差內、而且沒有根：不得回報位數很多的點估計。"""
+    result = vm.solve_scalar_parameter(
+        lambda x: 5e-7 + 1e-9 * (x - 0.42) ** 2, lo=0.0, hi=1.0
+    )
+    assert result.status == "unconverged"
+    assert result.value is None
+    assert result.unresolved_intervals >= 1
+    assert result.residual is not None
+    assert abs(result.residual) <= 1e-6
+
+
+def test_solve_scalar_parameter_flat_line_is_not_identified() -> None:
+    """價格對參數幾乎不敏感：有變號、二分法也收斂，但整段每一點都「夠好」。"""
+    result = vm.solve_scalar_parameter(lambda x: 1e-9 * (x - 0.42), lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.value is None
+    assert result.unresolved_intervals >= 1
+
+
+def test_solve_scalar_parameter_constant_within_residual_tol_is_not_no_candidate() -> None:
+    """價格完全不隨參數變動、殘差又在容差內：這是不可識別，不是「沒偵測到」。"""
+    result = vm.solve_scalar_parameter(lambda x: 5e-7, lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.candidates == ()
+    assert result.unresolved_intervals == 1
+    assert result.non_finite_evaluations == 0
+
+
+def test_solve_scalar_parameter_jump_with_plateau_inside_residual_tol_is_not_single() -> None:
+    """跳點無根，左側平台剛好在殘差容差內：二分法收斂到跳點，不得當成候選。"""
+
+    def f(x: float) -> float:
+        return -1e-7 if x < 0.4 else 1.0
+
+    result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.value is None
+    assert result.candidates == ()
+
+
+def test_solve_scalar_parameter_rejects_tol_that_merges_neighbouring_cells() -> None:
+    """tol 大到合併容差超過取樣格寬時，不同取樣格的根會被併成一個。"""
+
+    def f(x: float) -> float:
+        return (x - 0.40) * (x - 0.45)
+
+    for tol in (0.01, 0.5):
+        with pytest.raises(ValueError, match="tol"):
+            vm.solve_scalar_parameter(f, lo=0.0, hi=1.0, tol=tol, residual_tol=1e-3)
+    assert vm.solve_scalar_parameter(f, lo=0.0, hi=1.0).status == "multiple_candidates"
+    # tol 放寬但還分得出相鄰取樣格時，兩個根都要列出來，不得併成一個。
+    # 用相距較遠的兩個根，避免放寬後的殘差容差把兩根之間整段都算成達標。
+    coarse = vm.solve_scalar_parameter(
+        lambda x: (x - 0.30) * (x - 0.60), lo=0.0, hi=1.0, tol=0.006, residual_tol=2e-3
+    )
+    assert coarse.status == "multiple_candidates"
+    assert sorted(coarse.candidates) == pytest.approx([0.30, 0.60], abs=0.006)
+
+
+def test_solve_scalar_parameter_loose_residual_tol_between_two_close_roots_is_not_identified() -> None:
+    """兩個根之間 |f| 的最大值比殘差容差還小：整段每一點都「夠好」，分不出是哪一個根。"""
+    result = vm.solve_scalar_parameter(
+        lambda x: (x - 0.40) * (x - 0.45), lo=0.0, hi=1.0, tol=0.006, residual_tol=1e-3
+    )
+    assert result.status == "unconverged"
+    assert result.value is None
+
+
+@pytest.mark.parametrize(
+    ("tol", "samples"), [(1e-5, 10001), (1e-4, 1001), (5e-3, 33), (1e-10, 5001)]
+)
+def test_solve_scalar_parameter_accepts_tol_that_still_resolves_cells(
+    tol: float, samples: int
+) -> None:
+    """去重容差的驗證不得擋下分得出相鄰取樣格的正常設定。"""
+    result = vm.solve_scalar_parameter(
+        lambda x: x - 0.4237, lo=0.0, hi=1.0, tol=tol, samples=samples, residual_tol=tol
+    )
+    assert result.status == "single_candidate"
+    assert result.value == pytest.approx(0.4237, abs=tol)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"tol": 0.0},
+        {"tol": -1.0},
+        {"residual_tol": -1.0},
+        {"max_iter": 0},
+    ],
+)
+def test_solve_scalar_parameter_rejects_invalid_control_parameters(kwargs: dict) -> None:
+    with pytest.raises(ValueError):
+        vm.solve_scalar_parameter(lambda x: x - 0.3, lo=0.0, hi=1.0, **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [{"samples": 2.5}, {"samples": True}, {"max_iter": 3.0}])
+def test_solve_scalar_parameter_rejects_non_integer_counts(kwargs: dict) -> None:
+    with pytest.raises(TypeError):
+        vm.solve_scalar_parameter(lambda x: x - 0.3, lo=0.0, hi=1.0, **kwargs)
+
+
+def test_solve_scalar_parameter_rejects_bounds_whose_span_overflows() -> None:
+    with pytest.raises(ValueError):
+        vm.solve_scalar_parameter(lambda x: x, lo=-1e308, hi=1e308)
+
+
+# --- 反解器：偶重根的平手與端點格 ---
+
+
+def test_solve_scalar_parameter_finds_even_root_centred_between_two_samples() -> None:
+    """偶重根落在兩個取樣點正中間，兩點 |f| 相等：嚴格不等式會漏掉它。"""
+    centred = vm.solve_scalar_parameter(lambda x: (x - 33 / 64) ** 2, lo=0.0, hi=1.0)
+    assert centred.status == "single_candidate"
+    assert centred.value == pytest.approx(33 / 64, abs=1e-6)
+
+    even_samples = vm.solve_scalar_parameter(
+        lambda x: (x - 0.5) ** 2, lo=0.0, hi=1.0, samples=32
+    )
+    assert even_samples.status == "single_candidate"
+    assert even_samples.value == pytest.approx(0.5, abs=1e-6)
+
+
+@pytest.mark.parametrize("root", [0.001, 0.999])
+def test_solve_scalar_parameter_finds_even_root_in_boundary_cell(root: float) -> None:
+    """偶重根落在第一格或最後一格：端點也要當成局部極小的候選窗口。"""
+    result = vm.solve_scalar_parameter(lambda x: (x - root) ** 2, lo=0.0, hi=1.0)
+    assert result.status == "single_candidate"
+    assert result.value == pytest.approx(root, abs=1e-6)
+
+
+def test_solve_scalar_parameter_boundary_cell_even_root_is_not_hidden_by_simple_root() -> None:
+    result = vm.solve_scalar_parameter(
+        lambda x: (x - 0.001) ** 2 * (x - 0.7), lo=0.0, hi=1.0
+    )
+    assert result.status == "multiple_candidates"
+    assert sorted(result.candidates) == pytest.approx([0.001, 0.7], abs=1e-6)
+
+
+def test_solve_scalar_parameter_monotone_without_root_stays_no_candidate() -> None:
+    """端點窗口不得把「沒有根的單調函式」變成候選或未收斂。"""
+    for f in (lambda x: x + 100, lambda x: -x - 100, lambda x: (x - 0.5) ** 2 + 1.0):
+        result = vm.solve_scalar_parameter(f, lo=0.0, hi=10.0)
+        assert result.status == "no_candidate_in_range"
+        assert result.unresolved_intervals == 0
+
+
+# --- 反解器：自變數量級很大時，容差不得小於浮點數的最小間距 ---
+
+
+def test_solve_scalar_parameter_converges_when_tol_is_below_float_spacing() -> None:
+    """|x| 約 6e5 時相鄰浮點數間距已大於預設 tol=1e-10，區間不可能再縮。"""
+    clean = vm.solve_scalar_parameter(lambda x: x - 600000.3, lo=5e5, hi=7e5)
+    assert clean.status == "single_candidate"
+    assert clean.value == pytest.approx(600000.3, abs=1e-6)
+
+    no_root = vm.solve_scalar_parameter(lambda x: (x - 6e5) ** 2 + 1, lo=5e5, hi=7e5)
+    assert no_root.status == "no_candidate_in_range"
+
+
+# --- 反解器：未收斂一律帶回殘差；f 的定義域錯誤是搜尋結果 ---
+
+
+def test_solve_scalar_parameter_unconverged_even_root_branch_reports_residual() -> None:
+    result = vm.solve_scalar_parameter(
+        lambda x: 0.001 * (x - 0.42) ** 2, lo=0.0, hi=1.0, max_iter=1, tol=1e-12
+    )
+    assert result.status == "unconverged"
+    assert result.residual is not None
+    assert math.isfinite(result.residual)
+
+
+def test_solve_scalar_parameter_treats_domain_error_from_f_as_unevaluated_region() -> None:
+    """反解 WACC 的搜尋範圍跨過「折現率 ≤ 永續成長率」：那一段是沒被有效評估，
+    不是整個反解中斷，也不是「沒偵測到」。
+    """
+    growth_rates = vm.growth_path(g1=0.15, g_terminal=0.05, n=5)
+    margins = [0.25, 0.24, 0.23, 0.22, 0.21]
+
+    def ev(rate: float) -> float:
+        return vm.fade_enterprise_value(
+            growth_rates=growth_rates, nopat_margin_path=margins, k=1.0, wacc=rate
+        ).enterprise_value
+
+    target = ev(0.09)
+    result = vm.solve_scalar_parameter(lambda rate: ev(rate) - target, lo=0.02, hi=0.20)
+    assert result.status == "unconverged"
+    assert result.value is None
+    assert result.unresolved_intervals >= 1
+    assert result.non_finite_evaluations >= 1
+    assert result.candidates == pytest.approx((0.09,), abs=1e-6)
+    assert result.first_evaluation_error is not None
+    assert "折現率" in result.first_evaluation_error
+
+    clean = vm.solve_scalar_parameter(lambda rate: ev(rate) - target, lo=0.06, hi=0.20)
+    assert clean.status == "single_candidate"
+    assert clean.first_evaluation_error is None
+
+
+def test_solve_scalar_parameter_does_not_swallow_programming_errors_from_f() -> None:
+    def broken(x: float) -> float:
+        raise TypeError("bug")
+
+    with pytest.raises(TypeError):
+        vm.solve_scalar_parameter(broken, lo=0.0, hi=1.0)
+
+
+# --- v1.8.1 第二輪：對抗式驗證打穿第一版修正後補的案例 ---
+
+
+@pytest.mark.parametrize(("half_width_cells", "expected"), [(0.9, "single_candidate"), (1.1, "unconverged"), (1.4, "unconverged"), (3.0, "unconverged")])
+def test_solve_scalar_parameter_identification_width_threshold_is_one_cell(
+    half_width_cells: float, expected: str
+) -> None:
+    """識別寬度的門檻是「達標區半寬一格」：候選兩側一格寬處殘差仍達標就不算被識別。
+    不到一格的平坦區看不到，是取樣密度的固有限制，這裡把分界釘住。
+    """
+    cell = 1.0 / 32
+    slope = 1e-6 / (half_width_cells * cell)
+    result = vm.solve_scalar_parameter(lambda x: slope * (x - 0.42), lo=0.0, hi=1.0)
+    assert result.status == expected
+    if expected == "unconverged":
+        assert result.value is None
+        assert result.candidates == ()
+
+
+def test_solve_scalar_parameter_flat_line_is_caught_even_with_two_samples() -> None:
+    """samples=2 時一格就是整個範圍：探測點改用較遠的那個邊界，整段平坦仍要擋下。"""
+    result = vm.solve_scalar_parameter(lambda x: 1e-9 * (x - 0.42), lo=0.0, hi=1.0, samples=2)
+    assert result.status == "unconverged"
+    assert result.value is None
+
+
+def test_solve_scalar_parameter_identification_check_does_not_reject_root_next_to_boundary() -> None:
+    """根貼著搜尋邊界時，邊界上的殘差很小是因為離根近，不是因為函式平坦。"""
+    for root in (1e-8, 1.0 - 1e-8, 0.004):
+        result = vm.solve_scalar_parameter(lambda x, r=root: x - r, lo=0.0, hi=1.0)
+        assert result.status == "single_candidate"
+        assert result.value == pytest.approx(root, abs=1e-9)
+
+
+def test_solve_scalar_parameter_finds_even_root_centred_in_boundary_cell() -> None:
+    """偶重根落在第一格正中間：兩個取樣點 |f| 相等，而且這一段貼著邊界。"""
+
+    def d2(x: float) -> float:
+        return (x - 1 / 64) ** 2
+
+    alone = vm.solve_scalar_parameter(d2, lo=0.0, hi=1.0)
+    assert alone.status == "single_candidate"
+    assert alone.value == pytest.approx(1 / 64, abs=1e-6)
+
+    with_simple_root = vm.solve_scalar_parameter(
+        lambda x: d2(x) * (d2(x) - (0.7 - 1 / 64) ** 2), lo=0.0, hi=1.0
+    )
+    assert with_simple_root.status == "multiple_candidates"
+    assert sorted(with_simple_root.candidates) == pytest.approx([1 / 64, 0.7], abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "f",
+    [
+        lambda x: (x + 1e-4) ** 2,
+        lambda x: x + 5e-7,
+        lambda x: -(x - 1.0) + 5e-7,
+    ],
+)
+def test_solve_scalar_parameter_does_not_report_boundary_when_root_is_just_outside(f) -> None:
+    """根在搜尋範圍外不遠處：邊界的殘差剛好在容差內，但不得把邊界當答案（3.3）。
+    這是「沒偵測到」，放寬範圍就找得到。
+    """
+    result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0)
+    assert result.status == "no_candidate_in_range"
+    assert result.value is None
+    assert result.candidates == ()
+
+
+def test_solve_scalar_parameter_accepts_integer_like_counts() -> None:
+    """numpy 整數這類實作 `__index__` 的型別要照常接受。"""
+
+    class IntLike:
+        def __init__(self, value: int) -> None:
+            self._value = value
+
+        def __index__(self) -> int:
+            return self._value
+
+    result = vm.solve_scalar_parameter(
+        lambda x: x - 0.3, lo=0.0, hi=1.0, samples=IntLike(33), max_iter=IntLike(200)
+    )
+    assert result.status == "single_candidate"
+    assert result.samples_used == 33
+
+
+def test_reinvestment_negative_growth_with_zero_k_needs_no_recovery_assumption() -> None:
+    """k=0 時沒有資本可回收，負成長的再投資恆為 0，不要求回收比例。"""
+    assert vm.reinvestment(100, -0.2, 0) == 0.0
+    result = vm.fade_enterprise_value(
+        growth_rates=[-0.05, 0.02], nopat_margin_path=[0.1, 0.1], k=0.0, wacc=0.09
+    )
+    assert all(year.reinvestment == 0.0 for year in result.years)
+
+
+@pytest.mark.parametrize("growth", [-1.0, -1.5])
+def test_terminal_value_rejects_perpetual_growth_at_or_below_negative_100_percent(
+    growth: float,
+) -> None:
+    with pytest.raises(ValueError, match="永續成長率"):
+        vm.terminal_value(cf_next=1.0, discount_rate=0.1, g_perpetual=growth)
+
+
+# --- v1.8.1 第三輪：探測點與邊界規則的複驗案例 ---
+
+
+@pytest.mark.parametrize("distance", [1.5e-10, 1e-9, 5e-9, 1e-6])
+def test_solve_scalar_parameter_finds_even_root_just_inside_boundary(distance: float) -> None:
+    """偶重根離邊界超過自變數容差（預設 1e-10）就要找得到，兩個邊界都一樣。"""
+    low = vm.solve_scalar_parameter(lambda x: (x - distance) ** 2, lo=0.0, hi=1.0)
+    assert low.status == "single_candidate"
+    assert low.value == pytest.approx(distance, abs=1e-7)
+
+    high = vm.solve_scalar_parameter(lambda x: (x - (1.0 - distance)) ** 2, lo=0.0, hi=1.0)
+    assert high.status == "single_candidate"
+    assert high.value == pytest.approx(1.0 - distance, abs=1e-7)
+
+
+def test_solve_scalar_parameter_acceptable_interior_sample_is_never_no_candidate() -> None:
+    """取樣點本身的殘差已經達標，局部極小搜尋卻在平頂上迷路、沒把它找回來：
+    反解器自己算到了達標點，不得回報「沒偵測到」。
+    """
+
+    def f(x: float) -> float:
+        return 5e-7 + min(1.0, 1000.0 * abs(x - 0.5))
+
+    result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.unresolved_intervals == 1
+    assert result.residual == pytest.approx(5e-7)
+
+
+@pytest.mark.parametrize("distance", [1e-7, 1e-5, 1e-4])
+@pytest.mark.parametrize("tol", [1e-12, 1e-10])
+def test_solve_scalar_parameter_large_x_root_outside_range_is_not_reported_at_boundary(
+    distance: float, tol: float
+) -> None:
+    """|x| 約 1e9 時 tol 小於浮點數間距，|f| 量化後平手會讓搜尋離開邊界幾個間距；
+    範圍外的偶重根仍不得被回報成貼著邊界的候選。
+    """
+    base = 1e9
+    result = vm.solve_scalar_parameter(
+        lambda x: (x - (base - distance)) ** 2, lo=base, hi=base + 1.0, tol=tol
+    )
+    assert result.status == "no_candidate_in_range"
+    assert result.value is None
+
+
+@pytest.mark.parametrize("offset_cells", [0.4, 0.6, 0.9, 1.5, 13.44])
+def test_solve_scalar_parameter_identification_threshold_does_not_depend_on_root_position(
+    offset_cells: float,
+) -> None:
+    """達標區半寬 0.7 格的線性函式：不論根離邊界多遠，都低於一格的門檻。"""
+    cell = 1.0 / 32
+    root = offset_cells * cell
+    slope = 1e-6 / (0.7 * cell)
+    result = vm.solve_scalar_parameter(lambda x: slope * (x - root), lo=0.0, hi=1.0)
+    assert result.status == "single_candidate"
+    assert result.value == pytest.approx(root, abs=1e-6)
+
+
+def test_solve_scalar_parameter_unevaluated_probe_is_not_a_clean_single_candidate() -> None:
+    """探測點落在算不出來的窄縫上：那一側的識別檢查沒做成，不得回報乾淨的單一候選。"""
+    cell = 1.0 / 32
+    probe = 0.42 - cell
+
+    def f(x: float) -> float:
+        if abs(x - probe) < 1e-6:
+            return math.nan
+        return x - 0.42
+
+    result = vm.solve_scalar_parameter(f, lo=0.0, hi=1.0)
+    assert result.status == "unconverged"
+    assert result.unresolved_intervals >= 1
+    assert result.non_finite_evaluations >= 1
+    assert result.candidates == pytest.approx((0.42,), abs=1e-9)
+
+
+def test_reinvestment_never_returns_negative_zero() -> None:
+    for value in (
+        vm.reinvestment(100, -0.1, 0.0),
+        vm.reinvestment(100, 0.0, 2.0),
+        vm.reinvestment(100, -0.1, 2.0, capital_recovery_rate=0.0),
+    ):
+        assert value == 0.0
+        assert math.copysign(1.0, value) == 1.0

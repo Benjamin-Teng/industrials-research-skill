@@ -328,22 +328,82 @@ class TestRetiredRulesAreNotActiveInstructions(unittest.TestCase):
         self.assertEqual(offenders, [], "退役規則仍以有效指令形式存在：\n" + "\n".join(offenders))
 
 
+_UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+_DELIMITER_CELL = re.compile(r":?-+:?")
+_FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def _table_cells(line: str) -> list[str]:
+    """依 GFM 切儲存格：只在未跳脫的 `|` 切（code span 裡的 `\\|` 也不切），去掉頭尾的管線。"""
+    body = line.strip()
+    body = body.removeprefix("|")
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    return [cell.strip() for cell in _UNESCAPED_PIPE.split(body)]
+
+
+def table_column_counts(text: str) -> list[tuple[int, int]]:
+    """回傳每張 GFM 表格每一列的 (行號, 欄數)，含表頭與分隔列；略過 fenced code。
+
+    表格的辨識跟 GFM 一樣看「表頭列＋分隔列」，所以頭尾沒有 `|` 的表格也抓得到；
+    表格延續到空行或不含 `|` 的行為止。
+    """
+    lines = text.splitlines()
+    counts: list[tuple[int, int]] = []
+    fence: str | None = None
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        opener = _FENCE_LINE.match(line)
+        if fence is not None:
+            if opener and line.strip().startswith(fence) and set(line.strip()) == {fence[0]}:
+                fence = None
+            i += 1
+            continue
+        if opener:
+            fence = opener.group(1)
+            i += 1
+            continue
+        if i + 1 < len(lines) and _UNESCAPED_PIPE.search(line) and _UNESCAPED_PIPE.search(lines[i + 1]):
+            delimiter = _table_cells(lines[i + 1])
+            if all(_DELIMITER_CELL.fullmatch(c) for c in delimiter) and len(delimiter) == len(_table_cells(line)):
+                j = i
+                while j < len(lines) and lines[j].strip() and _UNESCAPED_PIPE.search(lines[j]):
+                    counts.append((j + 1, len(_table_cells(lines[j]))))
+                    j += 1
+                i = j
+                continue
+        i += 1
+    return counts
+
+
 class TestTableWidth(unittest.TestCase):
     """PDF 版面上限：表格欄數不得超過 7，超過須拆表。"""
 
     def test_no_table_exceeds_seven_columns(self) -> None:
         offenders: list[str] = []
         for path in MARKDOWN_FILES:
-            for lineno, line in enumerate(read(path).splitlines(), 1):
-                stripped = line.strip()
-                if not (stripped.startswith("|") and stripped.endswith("|")):
-                    continue
-                if "---" in stripped:
-                    continue
-                columns = len(stripped.split("|")) - 2
+            for lineno, columns in table_column_counts(read(path)):
                 if columns > 7:
                     offenders.append(f"{path.relative_to(PLUGIN)}:{lineno}  {columns} 欄")
         self.assertEqual(offenders, [], "表格超過 7 欄：\n" + "\n".join(offenders))
+
+    def test_counter_catches_tables_without_outer_pipes(self) -> None:
+        eight = " | ".join("abcdefgh")
+        bare = f"{eight}\n" + " | ".join(["---"] * 8) + "\n" + " | ".join("12345678") + "\n"
+        no_trailing = f"| {eight}\n|" + "|".join(["---"] * 8) + "\n| " + " | ".join("12345678") + "\n"
+        self.assertEqual(table_column_counts(bare), [(1, 8), (2, 8), (3, 8)])
+        self.assertEqual(table_column_counts(no_trailing), [(1, 8), (2, 8), (3, 8)])
+
+    def test_counter_ignores_escaped_pipes_and_code_blocks(self) -> None:
+        seven = "| a | b | c | d | e | `x\\|y` | g\\|h |\n|---|---|---|---|---|---|---|\n| 1 | 2 | 3 | 4 | 5 | 6 | 7 |\n"
+        self.assertEqual(table_column_counts(seven), [(1, 7), (2, 7), (3, 7)])
+        fenced = "```text\n| a | b | c | d | e | f | g | h |\n|---|---|---|---|---|---|---|---|\n```\n"
+        self.assertEqual(table_column_counts(fenced), [])
+
+    def test_counter_ends_table_at_blank_line_and_ignores_lone_pipe_lines(self) -> None:
+        text = "| a | b |\n|---|---|\n| 1 | 2 |\n\n| x | y | z |\n文字 | 不是表格\n"
+        self.assertEqual(table_column_counts(text), [(1, 2), (2, 2), (3, 2)])
 
 
 class TestPreEntryMinimumCheck(unittest.TestCase):

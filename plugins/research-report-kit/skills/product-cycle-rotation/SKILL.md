@@ -26,7 +26,7 @@ description: "做產業掃描、供應鏈輪動、產品世代交替分析或 ch
 3. `thesis_id`——與 A 型估值研究（research-report-output 的 A 骨架＋equity-valuation-discipline）的個人判斷與市場定價落差共用同一穩定 ID（見 `equity-valuation-discipline/references/expectations-and-decisions.md` 第4節），交接後不得重新編號斷鏈。
 4. **共識／價格反映依據**：本標的目前的行情代理讀數，以及（若有）價格隱含預期判讀，並註明資料來源與日期。
 5. **候選預期差**：本 skill 觀察到、值得 A 型估值研究驗證的具體分歧假設（哪個環節、哪個方向）。
-6. **驗證時點**：預定何時應有觀察結果可比對（對應第五節催化劑日曆）。
+6. **驗證時點**：預定何時應有觀察結果可比對（對應第五節的催化劑登記；週報寫在輸出模板 C 型第五節催化劑日曆）。
 7. **資料缺口**：交接當下明知但尚未取得的關鍵資料。
 
 **每季統計 A 型估值研究標的的階段分布**：T-12～T-6 佔比連續兩季低於一半 ＝ 掃描管線失效，須回頭檢查是掃描沒掃到、還是送件決策被市場注意力牽著走（Barber & Odean 2008：注意力驅動的買盤）。
@@ -58,7 +58,7 @@ description: "做產業掃描、供應鏈輪動、產品世代交替分析或 ch
 - **常見維度**：散熱、電源、PCB／載板、記憶體、互連、connector／socket、機構件與機櫃。
 - **產出**：content value 增減表，標註「↑↑／↑／持平／↓／design-out 風險」。**市場反映度改為有來源的比較，與 content value 表分成兩張表**（欄數上限 7 欄；見輸出模板 B 型第六節）：
   - **行情代理**：同族群 forward EV/S 相對其歷史 band 位階，或近 3 個月相對族群報酬——這只是**價格已經動了多少**，不是市場對經營結果的假設。
-  - **價格隱含預期**：依 `equity-valuation-discipline/references/expectations-and-decisions.md` 第3節，選合適引擎反解現價隱含的經營假設組合（無法反解時標「待補，見 A 型估值研究」），並揭露固定什麼、解什麼、搜尋範圍與資料日期。
+  - **價格隱含預期**：依 `equity-valuation-discipline/references/expectations-and-decisions.md` 第3節，選合適引擎反解現價隱含的經營假設組合（無法反解時標「待補，見 A 型估值研究」），並揭露該檔 3.2 的六件事與資料日期。
 
 ⛔ **不以漲多或估值 band 高位單獨等同於「反映完畢」。** 兩欄各自附資料來源與日期。
 
@@ -114,7 +114,7 @@ description: "做產業掃描、供應鏈輪動、產品世代交替分析或 ch
 
 ## 四、Channel Check
 
-**完整 SOP、來源分層、log 格式與合規紅線見 `references/channel-check-sop.md`——做 channel check 前先讀 4.0 合規段。**
+**完整 SOP、來源分層、log 格式與合規紅線見 `references/channel-check-sop.md`——做 channel check 前先讀第 0 節合規紅線。**
 
 摘要三條：
 

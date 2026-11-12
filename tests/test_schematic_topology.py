@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Self
 
@@ -151,6 +152,37 @@ def test_connection_table_shape():
     assert "v1" in w1_row and "v2" in w1_row
 
 
+def test_overlapping_same_net_wires_are_not_each_others_contact():
+    # 兩條完全重疊的連線只接左端：合併後右端懸空，兩條都要報
+    dup = [wire("w1", "n1", 0, 2, 100, 6), wire("w2", "n1", 0, 2, 100, 6), via("vL", "n1", 0, 3)]
+    issues = check(dup)
+    assert kinds(issues) == ["懸空端點"], issues
+    assert sorted(issues[0]["ids"]) == ["w1", "w2"]
+    # 共線、部分重疊：合併成 0..150，只接左端 → 懸空
+    partial = [wire("w1", "n1", 0, 2, 100, 6), wire("w2", "n1", 50, 2, 100, 6), via("vL", "n1", 0, 3)]
+    assert kinds(check(partial)) == ["懸空端點"]
+    # 合併後的兩端都有接觸：不報
+    both = [*partial, via("vR", "n1", 146, 3)]
+    assert check(both) == []
+
+
+def test_abutting_collinear_wires_still_connect():  # 頭尾相接（沒有重疊）仍是一般的接觸
+    boxes = [via("vL", "n1", 0, 0), wire("w1", "n1", 4, 0, 46, 4), wire("w2", "n1", 50, 0, 46, 4), via("vR", "n1", 96, 0)]
+    assert check(boxes) == []
+
+
+def test_zero_size_element_is_reported():
+    issues = check([via("v1", "n1", 0, 0), wire("w0", "n1", 4, 2, 0, 0), via("v2", "n1", 4, 0)])
+    assert topology.DEGENERATE in kinds(issues), issues
+
+
+def test_unknown_kind_is_reported():
+    boxes = [via("v1", "n1", 0, 0), {**wire("w1", "n1", 4, 0, 36, 4), "kind": "Wire"}, via("v2", "n1", 40, 0)]
+    issues = check(boxes)
+    assert kinds(issues) == [topology.UNKNOWN_KIND], issues
+    assert "Wire" in issues[0]["detail"]
+
+
 def test_connection_table_marks_issue():
     boxes = [via("v1", "n1", 0, 0)]
     table = connection_table(boxes, check(boxes))
@@ -220,6 +252,115 @@ def test_cli_reports_problem_with_exit_1(tmp_path):
     r = run_cli(page, "--step", DEMO_NET_STEP, "--beat", 0)
     assert r.returncode == 1, r.stdout + r.stderr
     assert "懸空端點" in r.stdout and "孤立連接點" in r.stdout
+
+
+@pytest.mark.parametrize("args", [[], ["--beat", "1"], ["--step", "x"]], ids=["no-page", "beat-without-step", "bad-step"])
+def test_usage_errors_exit_3(tmp_path, args):
+    page = [] if not args else [str(skeleton_copy(tmp_path))]
+    r = subprocess.run(
+        [sys.executable, "-B", str(TOPOLOGY), *page, *args], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False
+    )
+    assert r.returncode == 3, r.stderr
+    assert "Traceback" not in r.stderr
+
+
+def test_cli_reports_load_time_js_error_at_once(tmp_path):
+    with launch():
+        pass
+    page = skeleton_copy(tmp_path)
+    text = page.read_text(encoding="utf-8")
+    page.write_text(text.replace("  const STEPS = [\n", "  const STEPS = [];\n  const UNUSED = [\n", 1), encoding="utf-8")
+    start = time.monotonic()
+    r = run_cli(page)
+    assert r.returncode == 3 and "STEPS" in r.stderr and "Traceback" not in r.stderr, r.stderr
+    assert time.monotonic() - start < 20
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["page.html"]
+
+
+def test_cli_stops_on_nested_data_net(tmp_path):
+    with launch():
+        pass
+    page = skeleton_copy(tmp_path)
+    label = "    T(A, 200, 128, '連線', '2.1', '3.1', 'lbl-s', 'middle');\n"
+    nested = (
+        "    { const g = el(A, null, 'g', {}, '2.1', '3.1'); const r = document.createElementNS(NS, 'rect');\n"
+        "      r.setAttribute('id', 'nested-w'); r.setAttribute('data-net', 'n9'); r.setAttribute('data-kind', 'wire');\n"
+        "      r.setAttribute('x', 10); r.setAttribute('y', 20); r.setAttribute('width', 60); r.setAttribute('height', 6); g.appendChild(r); }\n"
+    )
+    text = page.read_text(encoding="utf-8")
+    assert text.count(label) == 1
+    page.write_text(text.replace(label, label + nested), encoding="utf-8")
+    r = run_cli(page, "--step", DEMO_NET_STEP)
+    assert r.returncode == 3 and "nested-w" in r.stderr, r.stdout + r.stderr
+
+
+NET_LABEL = "    T(A, 200, 128, '連線', '2.1', '3.1', 'lbl-s', 'middle');\n"
+
+
+def _with_scene(tmp_path: Path, extra: str) -> Path:
+    page = skeleton_copy(tmp_path)
+    text = page.read_text(encoding="utf-8")
+    assert text.count(NET_LABEL) == 1
+    page.write_text(text.replace(NET_LABEL, NET_LABEL + extra, 1), encoding="utf-8")
+    return page
+
+
+def test_cli_ignores_transform_attributes_the_skeleton_css_overrides(tmp_path):
+    """el() 畫的元件，transform 屬性被骨架 CSS（.el.on 與 reduced motion 的 transform: none）蓋掉，畫面上沒有位移：
+    連接檢查要照畫面判斷，接好的就是接好的（exit 0）。"""
+    with launch():
+        pass
+    page = _with_scene(
+        tmp_path,
+        "    el(A, 'demo-via', 'rect', { id: 'tv1', 'data-net': 't', 'data-kind': 'via', ...R(0, 0, 8, 8) }, '2.1', '3.1');\n"
+        "    el(A, 'demo-wire', 'rect', { id: 'tw', 'data-net': 't', 'data-kind': 'wire', transform: 'translate(150,80)', ...R(8, 3, 50, 2) }, '2.1', '3.1');\n"
+        "    el(A, 'demo-via', 'rect', { id: 'tv2', 'data-net': 't', 'data-kind': 'via', ...R(58, 0, 8, 8) }, '2.1', '3.1');\n",
+    )
+    r = run_cli(page, "--step", DEMO_NET_STEP)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "| tw | t | tv1、tv2 | 無 |" in r.stdout, r.stdout
+
+
+def test_cli_measures_transforms_that_take_effect(tmp_path):
+    """不是 el() 畫的 <g transform> 真的會位移：裡面的連線離開兩端的連接點，要報懸空（exit 1）。"""
+    with launch():
+        pass
+    page = _with_scene(
+        tmp_path,
+        "    el(A, 'demo-via', 'rect', { id: 'tv1', 'data-net': 't', 'data-kind': 'via', ...R(0, 0, 8, 8) }, '2.1', '3.1');\n"
+        "    { const g = document.createElementNS(NS, 'g'); g.setAttribute('transform', 'translate(150,80)'); A.appendChild(g);\n"
+        "      el(g, 'demo-wire', 'rect', { id: 'tw', 'data-net': 't', 'data-kind': 'wire', ...R(8, 3, 50, 2) }, '2.1', '3.1'); }\n"
+        "    el(A, 'demo-via', 'rect', { id: 'tv2', 'data-net': 't', 'data-kind': 'via', ...R(58, 0, 8, 8) }, '2.1', '3.1');\n",
+    )
+    r = run_cli(page, "--step", DEMO_NET_STEP)
+    assert r.returncode == 1, r.stdout + r.stderr
+    tw_row = next(row for row in r.stdout.splitlines() if row.startswith("| tw |"))
+    assert "懸空端點" in tw_row, r.stdout
+
+
+def test_cli_missing_page_directory_names_the_page(tmp_path):
+    page = tmp_path / "no-such-dir" / "page.html"
+    r = run_cli(page)
+    assert r.returncode == 3 and str(page) in r.stderr and "Traceback" not in r.stderr, r.stderr
+
+
+def test_cli_cleans_its_own_stale_shell_files(tmp_path):
+    with launch():
+        pass
+    page = skeleton_copy(tmp_path)
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    from browser_helpers import build_walkthrough_md
+
+    stale, other = tmp_path / f"_topology_{p.pid}_x.html", tmp_path / f"_print_{p.pid}_x.html"
+    for f, prefix in ((stale, "_topology_"), (other, "_print_")):
+        f.write_text(build_walkthrough_md.shell_marker(prefix, p.pid) + "\n<p>x</p>", encoding="utf-8")
+    user_files = [tmp_path / "_topology_2026_review.txt", tmp_path / f"_topology_{p.pid}_mine.html"]  # 沒有標記：使用者的
+    for f in user_files:
+        f.write_text("使用者的檔案", encoding="utf-8")
+    r = run_cli(page, "--step", DEMO_NET_STEP)
+    assert r.returncode == 0, r.stderr
+    assert sorted(f.name for f in tmp_path.iterdir()) == sorted(["page.html", other.name, *(f.name for f in user_files)])
 
 
 # ---- Playwright 例外一律轉成 exit 3（不開真的瀏覽器，用假的 sync_playwright 注入）

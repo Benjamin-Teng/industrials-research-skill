@@ -133,7 +133,7 @@ MIT License，見 [LICENSE](LICENSE)。
 
 改完 plugin 內容後：
 
-1. 進 `plugins/research-report-kit/.claude-plugin/plugin.json` 的 `version`（semver）
+1. 進版號（semver），三處同步：`.claude-plugin/marketplace.json` 的 entry、`plugins/research-report-kit/.claude-plugin/plugin.json`、`plugins/research-report-kit/.codex-plugin/plugin.json`（見 `AGENTS.md`「版本與發布」）
 2. 在該 plugin 的 `CHANGELOG.md` 寫一段
 3. commit & push
 

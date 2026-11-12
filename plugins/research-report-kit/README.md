@@ -19,7 +19,7 @@
 | **`product-cycle-rotation`** | 產業掃描：product cycle 五問、T-18～T+6 時間軸、channel check SOP、催化劑框架 | 「誰受惠」「design win」「BOM 拆解」「供應鏈輪動」 |
 | **`price-routing`** | 取價路由：偵測可用行情工具 → 依市場選路 → 沒有 MCP 時退回 yfinance | 任何需要股價的場景 |
 
-六個 skill 可以分開用。只想要排版與產檔的人，把後五個刪掉也能運作。
+六個 skill 可以分開用。只想要排版與產檔的人，保留 `research-report-output` 與 `price-routing`（取價由它路由），其餘四個刪掉也能運作，做法見 `skills/research-report-output/references/customize-your-framework.md` 做法 C。
 
 ---
 
@@ -116,6 +116,7 @@ Claude 會自動選對 skill、選對模板、跑完檢查清單，最後交付 
 ```text
 research-report-kit/
 ├── .claude-plugin/plugin.json
+├── .codex-plugin/plugin.json
 ├── README.md
 ├── CHANGELOG.md
 ├── examples/
@@ -123,13 +124,16 @@ research-report-kit/
 └── skills/
     ├── research-report-output/
     │   ├── SKILL.md
+    │   ├── agents/openai.yaml
     │   ├── references/
     │   │   ├── output-spec.md             # 完整輸出規範 ＋ 格式層檢查清單
     │   │   ├── formatting-rules.md        # F1–F5 完整版（正反例）
     │   │   ├── market-localization.md     # 台股／美股對照 ＋ 三個真差異
     │   │   └── customize-your-framework.md # 怎麼換成你自己的方法論
     │   ├── templates/{A,B,C,D}-*.md       # 個股／產業／週報／企業與產業骨架（E 型產品技術研究由互動頁產 md，沒有模板）
-    │   ├── scripts/md2pdf.py
+    │   ├── scripts/
+    │   │   ├── md2pdf.py                  # md → PDF 產檔器
+    │   │   └── fa_check.py                # F-a 數字密集檢查
     │   └── assets/report.css
     ├── business-industry-analysis/
     │   ├── SKILL.md
@@ -138,9 +142,12 @@ research-report-kit/
     ├── product-technology-walkthrough/
     │   ├── SKILL.md
     │   ├── agents/openai.yaml
-    │   └── references/product-technology-method.md  # 技術拆解方法論單一來源
+    │   ├── references/product-technology-method.md  # 技術拆解方法論單一來源
+    │   ├── assets/walkthrough-skeleton.html         # 互動頁骨架
+    │   └── scripts/                                 # build_walkthrough_md.py、print_pdf.py、schematic_topology.py
     ├── equity-valuation-discipline/
     │   ├── SKILL.md
+    │   ├── agents/openai.yaml
     │   ├── references/
     │   │   ├── expectations-and-decisions.md   # 方法論單一來源：預期差、報酬、R/R、決策
     │   │   ├── valuation-paths.md              # 模型路由與計算口徑（折現配對、股權橋接、fade）
@@ -149,8 +156,11 @@ research-report-kit/
     │   └── scripts/valuation_math.py           # 上述公式的可測試實作
     ├── product-cycle-rotation/
     │   ├── SKILL.md
+    │   ├── agents/openai.yaml
     │   └── references/channel-check-sop.md
-    └── price-routing/SKILL.md
+    └── price-routing/
+        ├── SKILL.md
+        └── agents/openai.yaml
 ```
 
 ---

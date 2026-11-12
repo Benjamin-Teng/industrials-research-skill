@@ -1,6 +1,6 @@
 # 研究報告輸出規範（格式與交付標準）
 
-> **版本**：v2.0（發布版）　|　**適用**：企業與產業研究、個股深度研究、產業／供應鏈研究、輪動掃描週報，**台股與美股共用同一套骨架**
+> **版本**：v2.0（發布版）　|　**適用**：企業與產業研究、個股深度研究、產業／供應鏈研究、輪動掃描週報、產品技術研究（E 型），**台股與美股共用同一套骨架**
 > **本文件管的是「格式與交付」，不是「研究內容」**：內容對錯看方法論文件（A 型看 `equity-valuation-discipline`，D 型看 `business-industry-analysis`，E 型看 `product-technology-walkthrough`，或你自己的框架），長什麼樣、怎麼交、怎麼歸檔看本文件。
 > **回報語言**：繁體中文（專有名詞、財務科目、公司代號保留原文）。
 
@@ -8,8 +8,8 @@
 
 ## 零、鐵則（Non-negotiable）
 
-1. **每份研究輸出一律同時產出 `.md` 與 `.pdf` 兩個檔**，且兩檔內容必須一致（PDF 由該 md 直接產生，不得手改）。
-2. **PDF 由 `md2pdf.py` 產生**，套用機構研究報告樣式；不得用未套樣式的裸轉檔交付。
+1. **每份研究輸出一律同時產出 `.md` 與 `.pdf` 兩個檔**，且兩檔內容必須一致（PDF 由該 md 直接產生，不得手改）。E 型的例外見第三章 E 型一節與第六章 E 型一列。
+2. **PDF 由 `md2pdf.py` 產生**，套用機構研究報告樣式；不得用未套樣式的裸轉檔交付。E 型缺依賴時改用互動頁的列印版產 PDF，見第六章 E 型一列。
 3. **兩個檔都必須交付給使用者**，並在同一則訊息內附一句話結論。Claude 用 `SendUserFile`；Codex／其他環境把檔案寫進工作目錄並告知路徑。
 4. **md 檔必須含 YAML front matter**（第二章），缺必填欄位即不得交付。
 5. **所有關鍵數據標註資料層級標籤與查價日**（第四章），未標註者視為未完成。D 型以會計期間取代查價日；E 型沒有價格與市場數據，以 front matter 的 `date`（查證日）取代，並標來源分級（方法檔 3.1）。
@@ -257,7 +257,13 @@ D 型另有 Layer 1 專用標示，定義見 business-industry-analysis 的 `ref
 - 表格一律用 GFM pipe table；**欄數超過 7 欄改拆兩張表**（PDF 版面上限）。估值三情境表常見 8–10 欄，須拆成「分母（營收×利潤率÷股數→EPS）」與「倍數與折現」兩張。
 - 數字靠左寫即可，但同一欄單位一致，並在欄名寫單位（如 `EV（NT$ bn）`）。
 - 需要圖時輸出 PNG／SVG 到報告同目錄，用 `![說明](檔名.png)` 引用；配色沿用 PDF 樣式的深藍／金／綠紅系。
+  圖片載入失敗時 `md2pdf.py` 會停止並列出是哪幾張。
 - 強制分頁：插入 `::: page` `:::` 空區塊。
+- **產檔器認得的語法**：標題、段落、清單（`-`、`*`、`1.`、`1)`、`(1)`、`a.`）、pipe table、提示框、
+  腳註 `[^1]`、刪除線、連結、圖片、行內 HTML 徽章。清單、引述、標題、表格的前面留一個空行，
+  否則會和上一段併成同一段；段落開頭寫成 `(1)`、`a.` 這類編號時會被當成清單。
+  `@字`、`$…$`、`H~2~O`、`x^2^`、`^[行內腳註]`、定義清單、多行與格線表格都照字面顯示，不另作解讀；
+  front matter 只放在檔案開頭。
 
 ---
 
@@ -315,7 +321,7 @@ playwright install chromium
 
 ## 八、發布前檢查清單（格式層）
 
-每份報告必跑。內容層檢查清單依類型區分：A 型見 `equity-valuation-discipline` 的 `references/prepublish-checklist.md`；D 型見 `business-industry-analysis` 的「交付前內容層檢查」；E 型見 `product-technology-walkthrough` SKILL.md 的「交付前檢查」與方法檔第六章「治理」與第六章「示意圖審查」。
+每份報告必跑。內容層檢查清單依類型區分：A 型見 `equity-valuation-discipline` 的 `references/prepublish-checklist.md`；D 型見 `business-industry-analysis` 的「交付前內容層檢查」；E 型見 `product-technology-walkthrough` SKILL.md 的「交付前檢查」與方法檔第六章「示意圖審查」。
 
 1. `.md` 與 `.pdf` 皆已產出，PDF 由該 md 直接生成，未手改。
 2. A／B／C 型：front matter 必填欄位齊全（含 `market`、`framework` 版本、`methodology_version`、`research_question`、`as_of`）；KPI 卡 3–5 張且與內文數字一致、未知項未填零；價格均有幣別前綴與「數值＋日期＋盤別」三件套。D 型：front matter 依 D 骨架、只用 D 骨架欄位；KPI 卡 3–5 張、只放業務指標、與內文數字一致、未知項未填零；`disclaimer` 用 D 骨架版本。E 型：front matter 由 `build_walkthrough_md.py` 依互動頁 `META` 產生（缺值時腳本已停止）；KPI 卡 3–5 張、與內文數字一致、未知項未填零；`type` 為「產品技術研究」、`methodology_version` 為 `product-technology-v1`。

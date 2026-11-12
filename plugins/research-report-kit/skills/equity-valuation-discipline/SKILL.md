@@ -181,7 +181,7 @@ description: "做個股估值、寫估值章節、評估一筆交易的報酬風
 
 ### 8.2 決策採條件門檻
 
-必須**分列三件事**：研究結論／資料與論點成熟度／建議行動。`decision_status` 四態：`watch`／`actionable_candidate`／`avoid`（判定表見 `references/expectations-and-decisions.md` 第 11 節）。
+必須**分列三件事**：研究結論／資料與論點成熟度／建議行動。`decision_status` 三態：`watch`／`actionable_candidate`／`avoid`（判定表見 `references/expectations-and-decisions.md` 第 11 節）。
 
 - ⛔ **不設通用年化報酬門檻。**
 - 使用者未提供風險政策時輸出**條件式結論**，⛔ 不得自動補一個門檻後宣稱適合建倉。

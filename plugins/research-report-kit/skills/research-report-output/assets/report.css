@@ -164,7 +164,11 @@ code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background:
 /* 表頭是深藍底白字，code 只設了淺色底卻沒設字色，會繼承白字 → 白字配淺底＝隱形。
    新方法論的表頭常帶 `P_H,i`、`r_i^price` 這類符號，這條是它們的可讀性前提。 */
 th code { background: rgba(255, 255, 255, 0.18); color: #fff; }
-pre { background: var(--grey-1); padding: 3mm; font-size: 8.4pt; overflow-x: hidden; white-space: pre-wrap; break-inside: avoid; }
+/* 同理：strong 與 a 的全域字色是深藍，套進深藍底的表頭就看不見 */
+th strong { color: #fff; }
+th a { color: #fff; text-decoration: underline; }
+/* pre-wrap 只在空白處換行，沒有空白的長行會被 overflow-x:hidden 裁掉；anywhere 讓它在任意處換行 */
+pre { background: var(--grey-1); padding: 3mm; font-size: 8.4pt; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
 img { max-width: 100%; }
 figure { margin: 3mm 0; break-inside: avoid; }
 figcaption { font-size: 8.2pt; color: var(--grey-3); margin-top: 1.5mm; }

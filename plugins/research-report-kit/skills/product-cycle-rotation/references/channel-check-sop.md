@@ -26,6 +26,8 @@
 | **L4 人脈網路** | 前同事、供應鏈從業者、經銷商、獵頭 | 6–12 個月 | 關係維護 | 必須雙源交叉；**嚴守第 0 節** |
 | **L5 另類數據** | 徵才量、進出口統計、外銷訂單、資本支出公告、環評／建照申請、地方許可議程、13F 機構持股集中度 | 3–12 個月 | 免費–低 | 客觀但需解讀；當佐證 |
 
+本節的 L1–L5 是 channel check 的**來源分層**，只用在 log 的「來源層級」欄與獨立性判斷；寫進報告時，資料層級另依 `research-report-output` 的 `references/output-spec.md` 4.1 標 `l1`／`l2`／`l3`，兩套分級各自判定。
+
 **L3 是最被低估的一層。** 上游原廠講的產能數字，對下游模組廠的投資人是領先資訊——它已經公開，但沒人把三邊的口徑擺在一起看。
 
 ---
@@ -80,7 +82,7 @@
 |---|---|
 | 日期 | — |
 | 問題編號 | 對應 Step 2 |
-| **`thesis_id`** | 對應 `equity-valuation-discipline/references/expectations-and-decisions.md` 第4節個人判斷與市場定價落差的穩定命題 ID；用於串連催化劑、驗證點與部位動作（見 `product-cycle-rotation/SKILL.md` 第二節研究入口條件） |
+| **`thesis_id`** | 對應 `equity-valuation-discipline/references/expectations-and-decisions.md` 第4節個人判斷與市場定價落差的穩定命題 ID；用於串連催化劑、驗證點與部位動作（見 `product-cycle-rotation/SKILL.md`「定位」一節的研究入口條件） |
 | 來源層級 | L1–L5 |
 | 來源描述 | **類型化描述，不記可識別個資** |
 | **推定原始消息來源** | 這條資訊最可能從哪裡來（某券商通路調查／某展會／某法說會／某供應商業務）——**用於判定獨立性** |

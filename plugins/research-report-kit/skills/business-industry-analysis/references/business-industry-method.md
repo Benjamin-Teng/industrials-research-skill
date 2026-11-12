@@ -47,7 +47,7 @@
 | 技術面、籌碼面、進出場時點 | 技術面與籌碼面研究（另案） |
 | 產業掃描找受惠股、輪動擇時、channel check | product-cycle-rotation |
 | 以產業主題（而非個股）為主體的研究 | B 型骨架 |
-| 以技術主題為主體的研究 | `research-report-output` B 型 |
+| 以技術主題為主體的研究 | 跟著最小單位逐步拆解運作方式的走 `product-technology-walkthrough`（E 型）；以產業或供應鏈主題寫成章節式報告的走 `research-report-output` B 型（分界見其 SKILL.md「工作流程」第 2 步） |
 
 ### 1.4 Layer 1 與技術報告的分界
 

@@ -5,7 +5,7 @@
 | 層 | 內容 | 該不該改 |
 |---|---|---|
 | **格式層**（`research-report-output`） | 檔名、front matter、章節骨架、F1–F5 排版鐵則、PDF 樣式、交付流程 | 多數人直接用；只需改署名與免責標語 |
-| **內容層**（`equity-valuation-discipline`、`business-industry-analysis`、`product-cycle-rotation`） | 估值路徑、參數紀律、情境機率、商業模式與產業結構分析、channel check SOP、發布前內容檢查 | **這是預設值，不是教條**——有自己方法論的人應該覆蓋掉 |
+| **內容層**（`equity-valuation-discipline`、`business-industry-analysis`、`product-cycle-rotation`、`product-technology-walkthrough`） | 估值路徑、參數紀律、情境機率、商業模式與產業結構分析、channel check SOP、技術拆解的來源分級與示意圖審查、發布前內容檢查 | **這是預設值，不是教條**——有自己方法論的人應該覆蓋掉 |
 
 分層的理由：排版與交付規則跨方法論通用（不管你用 DCF 還是 EV/EBITDA，數據密集段落都該拆表）；但估值方法論高度個人化，硬套別人的框架預設值只會產生假精確。
 
@@ -73,7 +73,7 @@ disclaimer: 本報告由〈機構〉編製，僅供內部參考，不構成投�
 
 ### 做法 C：整個停用內容層
 
-只留 `research-report-output` 與 `price-routing`，把另外三個 skill 目錄刪掉。SKILL.md 中對它們的引用會自然降級為「照使用者的方法論做」。刪掉 business-industry-analysis 後，D 骨架仍可當格式用，但沒有內容層規則。
+只留 `research-report-output` 與 `price-routing`，把另外四個 skill 目錄刪掉。SKILL.md 中對它們的引用會自然降級為「照使用者的方法論做」。刪掉 business-industry-analysis 後，D 骨架仍可當格式用，但沒有內容層規則。
 
 適合：你有完整的既有流程，只想要排版與產檔這一段。
 
@@ -99,7 +99,7 @@ disclaimer: 本報告由〈機構〉編製，僅供內部參考，不構成投�
 
 ## 五、改完之後重新打包
 
-**若你是從 marketplace 安裝的**（repo 形式）：改完 `plugins/research-report-kit/` 底下的檔案 → 進 `plugin.json` 的 `version` → 寫 CHANGELOG → commit & push。使用者端 `/plugin marketplace update` 就會拿到。
+**若你是從 marketplace 安裝的**（repo 形式）：改完 `plugins/research-report-kit/` 底下的檔案 → 進版號，三處同步（`.claude-plugin/marketplace.json` 的 entry、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`，見 repo 根目錄 `AGENTS.md`「版本與發布」）→ 寫 CHANGELOG → commit & push。使用者端 `/plugin marketplace update` 就會拿到。
 
 **若你要打成單一檔案傳給別人**：
 
@@ -108,7 +108,7 @@ cd /path/to/research-report-kit
 zip -r ~/research-report-kit.plugin . -x "*.DS_Store" -x "__pycache__/*"
 ```
 
-產出的 `.plugin` 檔可直接在 Cowork／Claude Code 安裝。改了 `plugin.json` 的 `version` 再打包，之後才分得清版本。
+產出的 `.plugin` 檔可直接在 Cowork／Claude Code 安裝。照上面三處同步改完版號再打包，之後才分得清版本。
 
 ---
 

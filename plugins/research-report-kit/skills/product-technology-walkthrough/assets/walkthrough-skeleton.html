@@ -370,11 +370,11 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   const STEPS = [
     { n: 1, act: 1, title: '流程：從起點經過處理到終點', badges: ['official', 'generic'], cross: [3],
       pa: ['①', '流程（示意）'], pb: ['②', '重點數字'],
-      plain: '示範步驟：先有起點與處理，再接到終點。這一步示範兩拍、交會標籤，以及圖片載入失敗時的替代卡片。',
+      plain: '示範步驟：先有起點與處理，再接到終點。這一步示範兩拍、交會標籤，以及在右圖放一張圖。',
       detail: ['示範細節：展開後的補充說明放在這裡，一段一個字串。', '負數一律用 U+2212 減號，例如 −5%。'],
       beats: [
         { now: '先有起點與處理。示範數字：成本 −5%（虛構）。', a: '起點與處理（示意）。', b: '這一拍的重點數字（虛構）。' },
-        { now: '接上終點，並用箭頭連起來；右圖示範圖片載入失敗時的替代卡片。', a: '起點、處理、終點與箭頭（示意）。', b: '圖片載入失敗時，改顯示圖說與來源連結。', pb: ['②', '示範圖片'] },
+        { now: '接上終點，並用箭頭連起來；右圖示範放一張內嵌的圖。', a: '起點、處理、終點與箭頭（示意）。', b: '圖片載入失敗時，互動頁改顯示圖說與來源連結。', pb: ['②', '示範圖片'] },
       ],
       supNote: '示範：這一步不列提供者。',
       sources: ['demo_ar', 'demo_generic'] },
@@ -401,7 +401,11 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   // 場景：on／off 寫成「步號.拍號」，拍號從 1 起；元件在 on 之後、off 之前顯示，off 留空就一直顯示。
   // 要給連接檢查工具的元件只用 <rect>，並標 id、data-net、data-kind（wire｜via｜node）。
   function buildScene(A, B, { el, R, T, C, card, photo }) {
-    // 步驟 1：流程圖。三個框由左到右，框之間用箭頭連起來；右圖第 1 拍是數字卡，第 2 拍是一張不存在的圖
+    // 步驟 1：流程圖。三個框由左到右，框之間用箭頭連起來；右圖第 1 拍是數字卡，第 2 拍是一張圖。
+    // 圖片內嵌成 data URI（方法檔 5.4）；也可以用相對路徑，例如 'img/xxx.png'
+    const DEMO_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 388 252">'
+      + '<rect width="388" height="252" rx="8" fill="#bfe2e9"/><circle cx="194" cy="110" r="44" fill="#3f9a85"/>'
+      + '<rect x="94" y="176" width="200" height="14" rx="7" fill="#6f8fb3"/></svg>');
     el(A, 'demo-base', 'rect', { ...R(12, 115, 100, 70), rx: 8 }, '1.1', '2.1', 'fade');
     T(A, 62, 155, '起點', '1.1', '2.1', 'lbl', 'middle');
     el(A, 'demo-film', 'rect', { ...R(150, 115, 100, 70), rx: 8 }, '1.1', '2.1', 'drop', 150);
@@ -412,7 +416,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     C(A, 'ln', 'path', { d: 'M252,150 L278,150' }, '1.2', '2.1', 'fade', 150); C(A, 'arrow-m', 'polygon', { points: '276,145 286,150 276,155' }, '1.2', '2.1', 'fade', 150);
     T(A, 200, 40, '流程（示意）', '1.1', '2.1', 'lbl', 'middle');
     card('1.1', '1.2', ['示範數字（虛構）', ' ', '成本：−5%', '示範數字 B：90%']);
-    photo('img/demo-missing.png', '示範圖片：這張圖不存在，用來測試載入失敗時的替代卡片', '1.2', '2.1', 'https://example.com/demo-photo-source');
+    photo(DEMO_PHOTO, '示範圖片：內嵌成 data URI 的圖（虛構）', '1.2', '2.1', 'https://example.com/demo-photo-source');
 
     // 步驟 2：連接點—連線—連接點，同一個網路 n1；連線兩端都落在連接點內
     // data-net 只用在表示實體連接的圖；流程圖的箭頭不標
@@ -440,8 +444,24 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
 
   // ==================== 引擎：一般不需要修改 ====================
   const NS = 'http://www.w3.org/2000/svg';
+  // 缺值：畫面顯示空字串，並在 console 留錯誤，讓檢查工具抓得到
+  const miss = (what, v = '') => { console.error(`walkthrough：${what} 缺值`); return v; };
+  const need = (v, what) => (v === undefined || v === null || v === '' ? miss(what) : v);
+  // 資料字串一律當純文字：插進 innerHTML 前先跳脫（方法檔 5.1 沒有任何欄位可以放 HTML）
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  if (!Array.isArray(STEPS) || !STEPS.length) {
+    miss('STEPS（至少要有一步）');
+    throw new Error('walkthrough：STEPS 缺值，頁面無法顯示（至少要有一步）');
+  }
+  // 場景鍵是「步號×10＋拍號」，所以一步最多 9 拍；超過時會和下一步撞號
+  const MAX_BEATS = 9;
   const key = (n, b) => n * 10 + b;
-  const parseKey = s => { const [n, b] = s.split('.').map(Number); return key(n, b); };
+  // 拍號不在 1–9 的場景字串記缺值並回傳 NaN：那個元件不顯示，不會跑到別步去
+  const parseKey = s => {
+    const [n, b] = String(s).split('.').map(Number);
+    if (!(Number.isInteger(n) && Number.isInteger(b) && b >= 1 && b <= MAX_BEATS)) { miss(`場景字串「${s}」（拍號要是 1–${MAX_BEATS}）`); return NaN; }
+    return key(n, b);
+  };
   function el(svg, part, tag, attrs, on, off, fx, d) {
     const e = document.createElementNS(NS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -468,10 +488,6 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   }
   function C(svg, cls, tag, attrs, on, off, fx, d) { const e = el(svg, null, tag, attrs, on, off, fx, d); e.classList.add(...cls.split(' ')); return e; }
 
-  // 缺值：畫面顯示空字串，並在 console 留錯誤，讓檢查工具抓得到
-  const miss = (what, v = '') => { console.error(`walkthrough：${what} 缺值`); return v; };
-  const need = (v, what) => (v === undefined || v === null || v === '' ? miss(what) : v);
-
   let rebuildPrintIfOpen = () => {}; // 列印版開著時，圖片載入失敗要重做快照（見「列印版」一節）
   const A = document.getElementById('svgA');
   const B = document.getElementById('svgB');
@@ -487,7 +503,8 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     if (line) out.push(line);
     return out;
   }
-  // 圖片：載入失敗時拿掉圖片與圖下說明，改顯示一張卡片，寫圖說並附來源連結
+  // 圖片：載入失敗時拿掉圖片與圖下說明，改顯示一張卡片，寫圖說並附來源連結；
+  // 同時在 console 留「圖片 … 載入失敗」，產生衍生檔案的腳本看到就停下
   const photo = (src, caption, on, off, url) => {
     const img = el(B, null, 'image', { href: src, x: 6, y: 8, width: 388, height: 252, preserveAspectRatio: 'xMidYMid meet' }, on, off);
     const cap = T(B, 200, 288, caption, on, off, 'lbl-s', 'middle');
@@ -507,6 +524,9 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     }
     fb.forEach(e => { e.style.display = 'none'; });
     img.addEventListener('error', () => {
+      const s = String(src);
+      const where = s.startsWith('data:') ? `${s.slice(0, s.search(/[;,]/) > 0 ? s.search(/[;,]/) : 20)}，${s.length} 字元` : s;
+      console.error(`walkthrough：圖片「${caption}」（來源：${where}，${on} 起）載入失敗`);
       [img, cap].forEach(e => { e.remove(); const i = ALL.indexOf(e); if (i >= 0) ALL.splice(i, 1); });
       fb.forEach(e => { e.style.display = ''; });
       rebuildPrintIfOpen();
@@ -521,6 +541,10 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   STEPS.forEach(s => {
     s.title = need(s.title, `步驟 ${s.n} 的 title`);
     if (!s.beats || !s.beats.length) s.beats = miss(`步驟 ${s.n} 的 beats`, [{}]);
+    if (s.beats.length > MAX_BEATS) {
+      miss(`步驟 ${s.n} 的第 ${MAX_BEATS + 1} 拍之後（一步最多 ${MAX_BEATS} 拍）`);
+      s.beats = s.beats.slice(0, MAX_BEATS);
+    }
   });
   // 「步驟 n／總數」的總數只算沒有 label 的步驟（序幕、終章這類帶 label 的不算）
   const NUMBERED = STEPS.filter(s => !s.label).length;
@@ -530,6 +554,8 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   const LINE = { product: '主線', supply: '支撐層', both: '兩條線' };
   // 提供者在頁面上的稱呼；META.supLabel 選填，預設「提供者」
   const SUPL = META.supLabel || '提供者';
+  // 研究主體的名稱，套進提供者說明句；缺值時走同一條缺值路徑
+  const SUBJECT = need(META.subject, 'META.subject');
   let cur = { n: STEPS[0].n, b: 1 };
   let selPart = null;
   let imm = false;
@@ -560,7 +586,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     acts.style.gridTemplateColumns = ACTS.map(a => `minmax(max-content, ${Math.max(1, STEPS.filter(s => s.act === a.n).length)}fr)`).join(' ');
     ACTS.forEach(a => {
       const box = document.createElement('div'); box.className = 'act'; box.dataset.act = a.n;
-      box.innerHTML = `<div class="act-name"><b>${a.name}</b>${a.title}<span class="act-line">${need(LINE[a.line], `第 ${a.n} 幕的 line`)}</span></div><div class="dots"></div>`;
+      box.innerHTML = `<div class="act-name"><b>${esc(a.name)}</b>${esc(a.title)}<span class="act-line">${esc(need(LINE[a.line], `第 ${a.n} 幕的 line`))}</span></div><div class="dots"></div>`;
       const dots = box.querySelector('.dots');
       STEPS.filter(s => s.act === a.n).forEach(s => {
         const d = document.createElement('button'); d.type = 'button'; d.className = 'dot';
@@ -597,15 +623,15 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
       box.innerHTML = visibleParts().length ? '<p class="muted">點圖中任何一個元件，或下方的圖例，看它是什麼、做什麼用。</p>' : '<p class="muted">這一步的圖是說明用的示意，沒有可點選的元件。</p>';
     } else {
       const p = partOf(selPart);
-      box.innerHTML = `<div class="part-name"><span class="sw" style="background:var(--${swatch(selPart)})"></span>${p.name}</div>
-        <div class="part-en">${p.en}</div><p class="part-text">${p.text}</p>`;
+      box.innerHTML = `<div class="part-name"><span class="sw" style="background:var(--${esc(swatch(selPart))})"></span>${esc(p.name)}</div>
+        <div class="part-en">${esc(p.en)}</div><p class="part-text">${esc(p.text)}</p>`;
     }
     const ip = $('immPart');
     ip.hidden = !(imm && selPart);
     if (imm && selPart) {
       const p = partOf(selPart);
-      ip.innerHTML = `<div class="row"><span class="sw" style="background:var(--${swatch(selPart)})"></span>${p.name}
-        <button class="x" type="button" aria-label="關閉元件說明">關閉</button></div><p>${p.text}</p>`;
+      ip.innerHTML = `<div class="row"><span class="sw" style="background:var(--${esc(swatch(selPart))})"></span>${esc(p.name)}
+        <button class="x" type="button" aria-label="關閉元件說明">關閉</button></div><p>${esc(p.text)}</p>`;
       ip.querySelector('.x').addEventListener('click', () => { selPart = null; applySel(); renderPart(); });
     }
     const lg = $('legend'); lg.innerHTML = '';
@@ -614,7 +640,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     vis.forEach(id => {
       const c = document.createElement('button'); c.type = 'button'; c.className = 'chip';
       c.setAttribute('aria-pressed', String(id === selPart));
-      c.innerHTML = `<span class="sw" style="background:var(--${swatch(id)})"></span>${partOf(id).name}`;
+      c.innerHTML = `<span class="sw" style="background:var(--${esc(swatch(id))})"></span>${esc(partOf(id).name)}`;
       c.addEventListener('click', () => { selPart = selPart === id ? null : id; applySel(); renderPart(); });
       lg.appendChild(c);
     });
@@ -630,28 +656,29 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     return (s.sources || miss(`步驟 ${s.n} 的 sources`, [])).map(id => {
       const o = SRC[id];
       if (!o) { miss(`來源 ${id}`); return ''; }
-      const url = need(o.url, `來源 ${id} 的 url`);
-      const label = need(o.label, `來源 ${id} 的 label`);
-      const tag = `<span class="t" style="color:var(--tag-${o.t})">${need(TAG[o.t] && TAG[o.t].name, `來源類型 ${o.t}`)}</span>`;
+      const url = String(need(o.url, `來源 ${id} 的 url`));
+      const label = esc(need(o.label, `來源 ${id} 的 label`));
+      const tag = `<span class="t" style="color:var(--tag-${esc(o.t)})">${esc(need(TAG[o.t] && TAG[o.t].name, `來源類型 ${o.t}`))}</span>`;
+      const sid = esc(id);
       if (url.startsWith(USER_FILE)) {
         const file = url.slice(USER_FILE.length).trim();
-        if (!file) { miss(`來源 ${id} 的 url（${USER_FILE} 後面沒有檔名）`); return `<li data-src="${id}">${tag}<span class="src-label">${label}</span></li>`; }
-        return `<li data-src="${id}" data-file="${esc(file)}">${tag}<span class="src-label">${label}</span><span class="src-note">（使用者提供的檔案：${esc(file)}）</span></li>`;
+        if (!file) { miss(`來源 ${id} 的 url（${USER_FILE} 後面沒有檔名）`); return `<li data-src="${sid}">${tag}<span class="src-label">${label}</span></li>`; }
+        return `<li data-src="${sid}" data-file="${esc(file)}">${tag}<span class="src-label">${label}</span><span class="src-note">（使用者提供的檔案：${esc(file)}）</span></li>`;
       }
-      return `<li data-src="${id}">${tag}<a${url ? ` href="${url}"` : ''} target="_blank" rel="noopener">${label}</a></li>`;
+      return `<li data-src="${sid}">${tag}<a${url ? ` href="${esc(url)}"` : ''} target="_blank" rel="noopener">${label}</a></li>`;
     }).join('');
   }
   function suppliersHtml(s) {
     const supGroup = g => {
       const sg = SUP[g] || miss(`${SUPL}類別 ${g}`, {});
       const list = (sg.list || miss(`${SUPL}類別 ${g} 的 list`, [])).map(([nm, lv], i) =>
-        `<span class="sup ${lv}">${lv === 'S' ? '●' : '○'} ${need(nm, `${SUPL}類別 ${g} 第 ${i + 1} 家的名稱`)}</span>`).join('');
-      return `<div class="supg"><b>${need(sg.name, `${SUPL}類別 ${g} 的 name`)}</b><span>${list}</span></div>`;
+        `<span class="sup ${esc(lv || '')}">${lv === 'S' ? '●' : '○'} ${esc(need(nm, `${SUPL}類別 ${g} 第 ${i + 1} 家的名稱`))}</span>`).join('');
+      return `<div class="supg"><b>${esc(need(sg.name, `${SUPL}類別 ${g} 的 name`))}</b><span>${list}</span></div>`;
     };
     return s.sup
       ? s.sup.map(supGroup).join('')
-        + `<p class="muted">● 有公開資料顯示與${META.subject}有供貨、合作或採用關係（官方名單、雙方公告或媒體報導）　○ 該類主要${SUPL}。名單依類別列出，沒有逐家證明用在這一步${META.supCaveat ? '，' + META.supCaveat : ''}。</p>`
-      : need(s.supNote, `步驟 ${s.n} 的 sup 或 supNote`);
+        + `<p class="muted">● 有公開資料顯示與${esc(SUBJECT)}有供貨、合作或採用關係（官方名單、雙方公告或媒體報導）　○ 該類主要${esc(SUPL)}。名單依類別列出，沒有逐家證明用在這一步${META.supCaveat ? '，' + esc(META.supCaveat) : ''}。</p>`
+      : esc(need(s.supNote, `步驟 ${s.n} 的 sup 或 supNote`));
   }
 
   function renderText() {
@@ -664,7 +691,7 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     // scale：選填，圖依數字比例繪製時設 true；寫在拍上時以拍為準
     const scale = (beat.scale ?? s.scale) === true;
     $('badges').innerHTML = `<span class="badge generic">${scale ? '依數字比例' : '示意，非比例'}</span>`
-      + (s.badges || []).map(t => `<span class="badge ${t}">含${need(TAG[t] && TAG[t].name, `來源類型 ${t}`)}資料</span>`).join('');
+      + (s.badges || []).map(t => `<span class="badge ${esc(t)}">含${esc(need(TAG[t] && TAG[t].name, `來源類型 ${t}`))}資料</span>`).join('');
     const cross = $('cross'); cross.innerHTML = '';
     (s.cross || []).forEach(n => {
       const t = stepOf(n);
@@ -685,8 +712,8 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     $('paCut').textContent = pa[0]; $('paText').textContent = pa[1];
     $('pbCut').textContent = pb[0]; $('pbText').textContent = pb[1];
     $('svgA').setAttribute('aria-label', pa[1]); $('svgB').setAttribute('aria-label', pb[1]);
-    $('detailWrap').hidden = !s.detail;
-    $('detail').innerHTML = (s.detail || []).map(p => `<p>${p}</p>`).join('');
+    $('detailWrap').hidden = !(s.detail && s.detail.length);
+    $('detail').innerHTML = (s.detail || []).map(p => `<p>${esc(p)}</p>`).join('');
     $('sources').innerHTML = sourcesHtml(s);
     $('suppliers').innerHTML = suppliersHtml(s);
 
@@ -777,7 +804,6 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
   // 白話說明、細節、來源與提供者區。內容在進入時才產生、離開時清空，所以不影響互動版的 DOM id。
   let printing = false;
   let printSaved = null;
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // 示意圖快照：複製目前的 SVG，拿掉 id（避免和互動版重複）、尚未顯示與被隱藏的元件、選取狀態
   function snapshot(svg) {
     const c = svg.cloneNode(true);
@@ -796,14 +822,14 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     const html = [`<div class="pv-bar"><p>列印版：請用瀏覽器直接開啟這個檔案（不要在對話的預覽視窗裡）再按「列印」，目的地選「另存為 PDF」。</p>`
       + `<button class="btn ghost" id="printBack" type="button">回到互動版</button></div>`,
       `<h1 class="pv-doc-title">${esc(need(META.title, 'META.title'))}</h1>`,
-      `<p class="muted">${esc(META.subtitle || '')}</p>`];
+      `<p class="muted">${esc(need(META.subtitle, 'META.subtitle'))}</p>`];
     STEPS.forEach(s => {
       const act = ACTS.find(a => a.n === s.act) || { name: '', title: '' };
       const total = s.beats.length;
       html.push(`<section class="pv-step" data-step="${s.n}"><h2 class="pv-step-title"><small>${esc(act.name)}・${esc(act.title)}</small>`
         + `${esc(stepName(s))}　${esc(s.title)}</h2>`);
       const text = `<div class="pv-text"><p>${esc(s.plain || '')}</p>`
-        + (s.detail && s.detail.length ? `<h4>細節</h4>${s.detail.map(d => `<p>${d}</p>`).join('')}` : '')
+        + (s.detail && s.detail.length ? `<h4>細節</h4>${s.detail.map(d => `<p>${esc(d)}</p>`).join('')}` : '')
         + `<h4>資料來源</h4><ol class="src">${sourcesHtml(s)}</ol>`
         + `<h4>這一步相關的${esc(SUPL)}</h4><div class="pv-sup">${suppliersHtml(s)}</div></div>`;
       s.beats.forEach((beat, i) => {
@@ -857,20 +883,41 @@ svg .lnk { fill: var(--accent); text-decoration: underline; }
     const n = m ? Number(m[1]) : NaN;
     return stepOf(n) ? n : STEPS[0].n;
   }
+  // 列印版開著時改成 #sN：離開列印版並切到那一步（先讀網址，離開列印版會改寫網址）
   window.addEventListener('hashchange', () => {
     if (location.hash === '#print') { setPrint(true); return; }
+    const n = fromHash();
     if (printing) setPrint(false);
-    const n = fromHash(); if (n !== cur.n) go(n, 1);
+    if (n !== cur.n) go(n, 1); else setHash('#s' + n);
   });
 
   // ---------- 場景傾印：給連接檢查工具讀 ----------
-  // 回傳目前顯示中、帶 data-net 的元件；座標是 getBBox() 的 viewBox 單位。只支援 <rect>。
+  // 回傳目前顯示中、帶 data-net 的元件；座標是這張圖 viewBox 單位的外接矩形，以瀏覽器實際畫出的幾何為準：
+  // 元件到螢幕的變換（getScreenCTM）乘上這張圖螢幕到 viewBox 的反變換。被骨架 CSS 蓋掉的 transform 屬性
+  // （el() 畫的元件與群組：.el.on 與 reduced motion 都是 transform: none）不算；inline style 的 transform、
+  // 巢狀 <svg x y>、不是 el() 畫的 <g transform> 都算。只支援用 el()／C() 畫的 <rect>；
+  // 其他元素（含放在群組裡、不是 el() 畫的子元件）標了 data-net 時略過，並在 console 留錯誤，讓檢查工具停下。
+  function boxOf(e, svg) {
+    const r = e.getBBox(), own = e.getScreenCTM(), root = svg.getScreenCTM();
+    const m = own && root ? root.inverse().multiply(own) : new DOMMatrix();
+    const pts = [[r.x, r.y], [r.x + r.width, r.y], [r.x, r.y + r.height], [r.x + r.width, r.y + r.height]]
+      .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
   function dumpScene() {
     const out = [];
-    [['A', A], ['B', B]].forEach(([name, svg]) => svg.querySelectorAll('.el.on[data-net]').forEach(e => {
+    [['A', A], ['B', B]].forEach(([name, svg]) => svg.querySelectorAll('[data-net]').forEach(e => {
+      if (!e.classList.contains('el')) {
+        const host = e.closest('.el');
+        if (!host || host.classList.contains('on')) console.error(`walkthrough：data-net 只支援用 el()／C() 直接畫的 <rect>，略過 ${e.id || e.tagName}`);
+        return;
+      }
+      if (!e.classList.contains('on') || (e.parentNode.closest && e.parentNode.closest('.el:not(.on)'))) return;
       if (e.tagName.toLowerCase() !== 'rect') { console.error(`walkthrough：data-net 只支援 <rect>，略過 ${e.id || e.tagName}`); return; }
-      const r = e.getBBox();
-      out.push({ id: e.id, svg: name, part: e.dataset.part || '', net: e.dataset.net, kind: e.dataset.kind || 'node', x: r.x, y: r.y, w: r.width, h: r.height });
+      const r = boxOf(e, svg);
+      out.push({ id: e.id, svg: name, part: e.dataset.part || '', net: e.dataset.net, kind: e.dataset.kind || 'node', x: r.x, y: r.y, w: r.w, h: r.h });
     }));
     return out;
   }

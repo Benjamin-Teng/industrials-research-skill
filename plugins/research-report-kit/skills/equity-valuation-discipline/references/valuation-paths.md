@@ -178,6 +178,8 @@ $$
 fade 引擎（`fade_enterprise_value()`）的輸入是 **NOPAT 利潤率路徑**，FCF 利潤率是輸出的衍生量。
 
 **成長為負時**，⛔ 不自動假設等比例回收資本；須說明資產可售性、沉沒成本與營運資金釋放。
+實作：`valuation_math.reinvestment()` 與 `fade_enterprise_value()` 在成長為負的年度（含終值起算的下一期），
+要求以 `capital_recovery_rate`（0 到 1，0 代表全數沉沒）明示回收比例，沒給就拒絕計算；成長率 ≤ −100% 一律拒絕。
 
 ### 4.3 成長序列
 

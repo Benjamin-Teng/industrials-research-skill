@@ -1,7 +1,7 @@
 [project]
 name = "industrials-research-skill"
 version = "0.1.0"
-description = "Add your description here"
+description = "research-report-kit：投資研究方法論與報告模板的 Claude Code／Codex plugin，附估值數值核心與產檔腳本"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []

@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -68,6 +69,29 @@ def _require_finite(name: str, value: float) -> float:
     return value
 
 
+def _require_discount_rate_above_minus_one(rate: float) -> None:
+    """折現率必須 > -100%（模組內部使用）。
+
+    `1 + r <= 0` 時折現因子 `1 / (1 + r)^t` 除以零或正負交替，沒有經濟
+    意義；不在這裡擋下，後面會漏出 `ZeroDivisionError` 或算出有限的假值。
+    """
+    if rate <= -1.0:
+        raise ValueError(f"折現率必須 > -100%，收到 {rate!r}")
+
+
+def _power(base: float, exponent: float, name: str) -> float:
+    """次方運算，把溢位統一轉成 `ValueError`（模組內部使用）。
+
+    Python 的浮點次方溢位時拋 `OverflowError`，不是回傳 `inf`，
+    `_require_finite` 攔不到；本模組對定義域外的輸入一律以 `ValueError`
+    拒絕，呼叫端只需要處理一種例外。
+    """
+    try:
+        return base**exponent
+    except OverflowError as exc:
+        raise ValueError(f"{name} 超出浮點數可表示的範圍，拒絕計算") from exc
+
+
 def cost_of_equity(rf: float, beta: float, erp: float) -> float:
     """股權成本 `k_e = r_f + beta_L * ERP`（COR-01）。
 
@@ -100,20 +124,22 @@ def wacc(ke: float, kd: float, equity_value: float, debt_value: float, tax_rate:
         kd: 稅前債務成本（小數）。
         equity_value: 股權市值（或目標權重用的股權價值），須 >= 0。
         debt_value: 債務市值（或目標權重用的債務價值），須 >= 0。
-        tax_rate: 邊際稅率（小數），用於債務稅盾。
+        tax_rate: 邊際稅率（小數），用於債務稅盾，須在 0 到 1 之間。
 
     回傳：WACC（小數）。
 
     Raises:
         ValueError: `equity_value` 或 `debt_value` 為負，或兩者相加 <= 0
-            （資本結構未定義，折現率配對無意義），或任一輸入／回傳值
-            非有限（`NaN`／`inf`）。
+            （資本結構未定義，折現率配對無意義），`tax_rate` 不在 0 到 1
+            之間，或任一輸入／回傳值非有限（`NaN`／`inf`）。
     """
     _require_finite("ke", ke)
     _require_finite("kd", kd)
     _require_finite("equity_value", equity_value)
     _require_finite("debt_value", debt_value)
     _require_finite("tax_rate", tax_rate)
+    if not 0.0 <= tax_rate <= 1.0:
+        raise ValueError(f"稅率必須在 0 到 1 之間（小數），收到 {tax_rate!r}")
     if equity_value < 0 or debt_value < 0:
         raise ValueError("股權價值與債務價值不得為負")
     total = equity_value + debt_value
@@ -215,29 +241,63 @@ def growth_path(g1: float, g_terminal: float, n: int) -> list[float]:
     return path
 
 
-def reinvestment(revenue_prev: float, growth: float, k: float) -> float:
+def reinvestment(
+    revenue_prev: float,
+    growth: float,
+    k: float,
+    *,
+    capital_recovery_rate: float | None = None,
+) -> float:
     """再投資金額（COR-03）：`Reinvestment_t = k * (Revenue_t - Revenue_(t-1))`。
 
     `k` 定義為每增加一元營收所需的新增資本。**不得**用成長率當分母，也
     不得以 `k * growth * revenue_prev` 之類公式混淆；本函式先算出當期
     營收，再取營收差額乘以 `k`。
 
+    **成長為負時上式不成立**（`references/valuation-paths.md` 4.2）：
+    `k × ΔRevenue` 會變成負的再投資，等於假設營收縮減時資本按同比例
+    全數收回。呼叫端必須以 `capital_recovery_rate` 明示回收比例，本函式
+    回傳 `capital_recovery_rate × k × ΔRevenue`；沒給就拒絕計算（`k == 0`
+    時沒有資本可回收，結果恆為 0，不要求）。回收比例的依據（資產
+    可售性、沉沒成本、營運資金釋放）由報告說明。
+
     參數：
         revenue_prev: 前期營收。
-        growth: 當期營收成長率（小數）。
+        growth: 當期營收成長率（小數），須 > -1（當期營收必須為正）。
         k: 資本強度（每增一元營收所需資本）。
+        capital_recovery_rate: 成長為負時，縮減的營收所對應的資本有多少
+            比例收得回來，須在 0 到 1 之間；`0` 代表全數沉沒，`1` 代表
+            按 `k` 全數收回。成長不為負時不使用。
 
-    回傳：當期再投資金額。`k == 0` 或 `revenue_prev == 0` 時公式本身是
-    乘法，回傳 `0.0`，不會除以零。
+    回傳：當期再投資金額；成長為負時為 0 或負值（資本回收）。`k == 0`
+    或 `revenue_prev == 0` 時公式本身是乘法，回傳 `0.0`，不會除以零。
 
     Raises:
-        ValueError: 任一輸入或回傳值非有限（`NaN`／`inf`）。
+        ValueError: `growth <= -1`；`growth < 0` 卻沒給
+            `capital_recovery_rate`；`capital_recovery_rate` 不在 0 到 1
+            之間；或任一輸入或回傳值非有限（`NaN`／`inf`）。
     """
     _require_finite("revenue_prev", revenue_prev)
     _require_finite("growth", growth)
     _require_finite("k", k)
+    if capital_recovery_rate is not None:
+        _require_finite("capital_recovery_rate", capital_recovery_rate)
+        if not 0.0 <= capital_recovery_rate <= 1.0:
+            raise ValueError(
+                f"capital_recovery_rate 必須在 0 到 1 之間，收到 {capital_recovery_rate!r}"
+            )
+    if growth <= -1.0:
+        raise ValueError(f"成長率必須 > -100%（當期營收必須為正），收到 {growth!r}")
     revenue_current = revenue_prev * (1 + growth)
-    result = k * (revenue_current - revenue_prev)
+    # 加 0.0 把 -0.0 正規化成 0.0（k 為 0 或回收比例為 0 時不輸出負零）。
+    result = k * (revenue_current - revenue_prev) + 0.0
+    if growth < 0.0 and k != 0.0:
+        if capital_recovery_rate is None:
+            raise ValueError(
+                "成長為負時不得自動把營收縮減當成資本回收："
+                "必須以 capital_recovery_rate 明示資本回收比例（0 到 1）"
+            )
+        result = capital_recovery_rate * result + 0.0
     return _require_finite("reinvestment 回傳值", result)
 
 
@@ -301,12 +361,16 @@ def terminal_value(cf_next: float, discount_rate: float, g_perpetual: float) -> 
     回傳：終值。
 
     Raises:
-        ValueError: `discount_rate <= g_perpetual`，或任一輸入／回傳值
-            非有限（`NaN`／`inf`）。
+        ValueError: `discount_rate <= -1`、`g_perpetual <= -1`、
+            `discount_rate <= g_perpetual`，或任一輸入／回傳值非有限
+            （`NaN`／`inf`）。
     """
     _require_finite("cf_next", cf_next)
     _require_finite("discount_rate", discount_rate)
     _require_finite("g_perpetual", g_perpetual)
+    _require_discount_rate_above_minus_one(discount_rate)
+    if g_perpetual <= -1.0:
+        raise ValueError(f"永續成長率必須 > -100%，收到 {g_perpetual!r}")
     if discount_rate <= g_perpetual:
         raise ValueError(
             "折現率必須大於永續成長率，否則終值無限大或為負，拒絕計算"
@@ -388,7 +452,8 @@ def annualized_return(total_return: float, years: float) -> float:
         raise ValueError(
             "總報酬 <= -100%，年化報酬在實數域無定義（開次方根的底數非正）"
         )
-    return _require_finite("annualized_return 回傳值", base ** (1.0 / years) - 1.0)
+    annualized = _power(base, 1.0 / years, "annualized_return 回傳值") - 1.0
+    return _require_finite("annualized_return 回傳值", annualized)
 
 
 def reward_risk(p_upside: float, p_entry: float, p_downside: float) -> float | None:
@@ -401,21 +466,34 @@ def reward_risk(p_upside: float, p_entry: float, p_downside: float) -> float | N
     回傳 `inf` 或負值冒充 R/R（FR-15：無虧損分支時應標「未覆蓋下檔，
     R/R 無法據此評估」）。
 
+    上檔情境價格不高於進場價時，沒有報酬可言，同樣不作正向報酬風險比
+    解讀（`references/expectations-and-decisions.md` 7.4：熊情境低於
+    進場價、上檔情境高於進場價才適用），回傳 `None`。
+
+    兩種 `None` 在報告上的標記不同，呼叫端要依輸入分辨：下檔情境不低於
+    進場價，標「未覆蓋下檔，R/R 無法據此評估」；上檔情境不高於進場價
+    （例如基準情境低於進場價的基準／熊配對），標「上檔情境不高於進場
+    價，R/R 不適用」，這時下檔是存在的，不得標成未覆蓋下檔。
+
     參數：
         p_upside: 上檔情境價格（如牛情境或基準情境）。
-        p_entry: 進場價格。
+        p_entry: 進場價格，須 > 0。
         p_downside: 下檔情境價格（如熊情境）。
 
-    回傳：R/R（正常情況），或 `None`（下檔情境不低於進場價時）。
+    回傳：R/R（正常情況，> 0），或 `None`（下檔情境不低於進場價，或
+    上檔情境不高於進場價時）。
 
     Raises:
-        ValueError: 任一輸入或（非 `None` 時的）回傳值非有限（`NaN`／`inf`）。
+        ValueError: `p_entry <= 0`，或任一輸入或（非 `None` 時的）回傳值
+            非有限（`NaN`／`inf`）。
     """
     _require_finite("p_upside", p_upside)
     _require_finite("p_entry", p_entry)
     _require_finite("p_downside", p_downside)
+    if p_entry <= 0:
+        raise ValueError("進場價必須 > 0")
     denominator = p_entry - p_downside
-    if denominator <= 0:
+    if denominator <= 0 or p_upside <= p_entry:
         return None
     return _require_finite("reward_risk 回傳值", (p_upside - p_entry) / denominator)
 
@@ -472,12 +550,15 @@ def breakeven_probability_binary(gain: float, loss: float, cost: float) -> float
     本函式不做截斷。
 
     Raises:
-        ValueError: `gain + loss <= 0`（分母無意義），或任一輸入／回傳值
-            非有限（`NaN`／`inf`）。
+        ValueError: `gain < 0` 或 `loss < 0`（兩者都以正數表示幅度）、
+            `gain + loss <= 0`（分母無意義），或任一輸入／回傳值非有限
+            （`NaN`／`inf`）。
     """
     _require_finite("gain", gain)
     _require_finite("loss", loss)
     _require_finite("cost", cost)
+    if gain < 0 or loss < 0:
+        raise ValueError("獲利率與損失率都以正數表示幅度，不得為負")
     denominator = gain + loss
     if denominator <= 0:
         raise ValueError("獲利與損失總和必須 > 0，損益兩平勝率未定義")
@@ -552,7 +633,8 @@ class FadeYearDetail:
         revenue: 該年營收（相對出場年營收正規化為 1.0 的倍數）。
         nopat_margin: 該年 NOPAT 利潤率（小數）。
         nopat: 該年 NOPAT（= revenue * nopat_margin）。
-        reinvestment: 該年再投資金額（= k * (Revenue_t - Revenue_(t-1))）。
+        reinvestment: 該年再投資金額（= k * (Revenue_t - Revenue_(t-1))；成長為負的
+            年度另乘 `capital_recovery_rate`，為 0 或負值）。
         fcff: 該年 FCFF（= nopat - reinvestment，簡化總再投資式）。
         discount_factor: 折回出場年（t=0）的折現因子。
         present_value: 該年 FCFF 的現值。
@@ -613,6 +695,8 @@ def fade_enterprise_value(
     k: float,
     wacc: float,
     terminal_policy: str | None = None,
+    *,
+    capital_recovery_rate: float | None = None,
 ) -> FadeResult:
     """Fade 模型企業價值：明確成長序列 + 總淨再投資簡化式（COR-03）。
 
@@ -641,15 +725,21 @@ def fade_enterprise_value(
             投資」或「重整」數值影響，須由呼叫端改用對應的
             `growth_rates`／`k`／`nopat_margin_path` 重新呼叫本函式，
             `terminal_policy` 只負責記錄選擇、防止悄悄代選。
+        capital_recovery_rate: 成長為負的年度（含終值起算的下一期），
+            縮減的營收所對應的資本有多少比例收得回來，須在 0 到 1 之間
+            （見 `reinvestment()`）。序列裡只要有一年成長為負就是
+            **必填**——本函式不會自動把營收縮減當成資本回收（4.2）。
 
     回傳：`FadeResult`。
 
     Raises:
         ValueError: `growth_rates` 為空、與 `nopat_margin_path` 長度不
-            一致、`k < 0`、`terminal_policy` 不在允許集合內、終端 RONIC
-            < WACC 卻未提供 `terminal_policy`、終值折現率 <= 終端成長率
-            （透過 `terminal_value()` 拒絕），或任一輸入非有限
-            （`NaN`／`inf`）。
+            一致、`k < 0`、`wacc <= -1`、任一年成長率 `<= -1`、有成長
+            為負的年度卻未提供 `capital_recovery_rate`、
+            `terminal_policy` 不在允許集合內、終端 RONIC < WACC 卻未
+            提供 `terminal_policy`、終值折現率 <= 終端成長率（透過
+            `terminal_value()` 拒絕）、折現因子超出浮點數範圍，或任一
+            輸入非有限（`NaN`／`inf`）。
     """
     if len(growth_rates) == 0:
         raise ValueError("成長序列不得為空")
@@ -663,6 +753,7 @@ def fade_enterprise_value(
     _require_finite("wacc", wacc)
     if k < 0:
         raise ValueError("k（資本強度）不得為負")
+    _require_discount_rate_above_minus_one(wacc)
     if terminal_policy is not None and terminal_policy not in _TERMINAL_POLICIES:
         raise ValueError(
             f"terminal_policy 必須是 {sorted(_TERMINAL_POLICIES)} 之一，或 None"
@@ -672,11 +763,18 @@ def fade_enterprise_value(
     revenue = 1.0
     for idx, (g, margin) in enumerate(zip(growth_rates, nopat_margin_path, strict=True), start=1):
         revenue_prev = revenue
+        reinvest = reinvestment(
+            revenue_prev=revenue_prev,
+            growth=g,
+            k=k,
+            capital_recovery_rate=capital_recovery_rate,
+        )
         revenue = revenue_prev * (1 + g)
         nopat = revenue * margin
-        reinvest = reinvestment(revenue_prev=revenue_prev, growth=g, k=k)
         fcff = fcff_simplified(nopat=nopat, reinvestment=reinvest)
-        discount_factor = _require_finite("discount_factor", 1.0 / (1 + wacc) ** idx)
+        discount_factor = _require_finite(
+            "discount_factor", 1.0 / _power(1 + wacc, idx, "discount_factor")
+        )
         years.append(
             FadeYearDetail(
                 year=idx,
@@ -705,7 +803,12 @@ def fade_enterprise_value(
 
     revenue_final = years[-1].revenue
     revenue_next = revenue_final * (1 + g_term)
-    reinvest_next = reinvestment(revenue_prev=revenue_final, growth=g_term, k=k)
+    reinvest_next = reinvestment(
+        revenue_prev=revenue_final,
+        growth=g_term,
+        k=k,
+        capital_recovery_rate=capital_recovery_rate,
+    )
     nopat_next = revenue_next * margin_term
     fcff_next = fcff_simplified(nopat=nopat_next, reinvestment=reinvest_next)
 
@@ -714,7 +817,8 @@ def fade_enterprise_value(
     # 保證彼此一致（COR-03 4.6）。
     terminal_value_at_n = terminal_value(cf_next=fcff_next, discount_rate=wacc, g_perpetual=g_term)
     terminal_value_pv = _require_finite(
-        "terminal_value_present_value", terminal_value_at_n / (1 + wacc) ** len(years)
+        "terminal_value_present_value",
+        terminal_value_at_n / _power(1 + wacc, len(years), "discount_factor"),
     )
 
     enterprise_value = _require_finite(
@@ -866,7 +970,7 @@ class ParameterSolveResult:
             而不是整段丟棄；`"no_candidate_in_range"` 時為空 tuple。
         bounds: 搜尋範圍 `(lo, hi)`，供揭露「解的搜尋範圍」（即已檢查過
             的邊界）。
-        unresolved_intervals: 計入以下三種「沒能得出可信結論」的情況（即
+        unresolved_intervals: 計入以下四種「沒能得出可信結論」的情況（即
             上表的 U）：
 
             (a) 變號偵測分支中，偵測到變號但候選根沒能同時通過「區間已
@@ -876,11 +980,20 @@ class ParameterSolveResult:
                 不收斂就不能信這個殘差，v1.3.2 修正）；
             (c) 任一相鄰取樣點對中至少一端求值非有限，導致這段區間根本
                 沒被有效評估（v1.3.2 修正，見 `non_finite_evaluations`）。
+            (d) 殘差達標的區域寬到一格以上，自變數沒有被識別出來：連續
+                兩個以上的取樣點殘差都在 `residual_tol` 內而一格之內沒有
+                候選，或候選往兩側走一格寬之後殘差仍然達標（v1.8.1，見
+                `solve_scalar_parameter` 的識別寬度檢查）。這種情況帶回
+                的 `residual` 是一個**達標**的殘差；沒有其他未解區間時，
+                「殘差達標卻回報未收斂」通常就是平坦區，但 (b) 也可能
+                帶回達標的殘差，要連同 `max_iter` 是否充足一起判讀。
+                探測點本身算不出來（非有限）時也計入，候選仍留在
+                `candidates`。
 
             呼叫端與測試可直接用這個數字斷言「有幾段沒解出來」，不必從
             `status` 反推。`status != "unconverged"` 時恆為 `0`。**注意**
             偶重根偵測分支中「已收斂但殘差真的超標」（真的沒有根）**不**
-            計入此數——那屬於「盡力而為找不到」，是與上述三種不同的情況。
+            計入此數——那屬於「盡力而為找不到」，是與上述四種不同的情況。
         samples_used: 本次求解實際使用的取樣點數（即呼叫時的 `samples`
             參數值）。揭露「這個結論是在多細的網格上得到的」，讓呼叫端
             判斷取樣密度是否足夠，或該不該調高 `samples` 重跑。
@@ -896,7 +1009,11 @@ class ParameterSolveResult:
             非有限），`non_finite_evaluations` 至少等於取樣點數，且狀態
             必為 `"unconverged"`，與「乾淨地沒找到」
             （`"no_candidate_in_range"`，`non_finite_evaluations == 0`）
-            明確可分辨。
+            明確可分辨。`f` 拋出 `ValueError`／`ArithmeticError` 的求值
+            也計入這個數字。
+        first_evaluation_error: `f` 第一次拋出 `ValueError` 或
+            `ArithmeticError` 時的求值點與訊息；沒有發生時為 `None`。
+            用來分辨「模型在那一段的定義域外」與「`f` 回傳了 `NaN`」。
     """
 
     status: str
@@ -907,6 +1024,19 @@ class ParameterSolveResult:
     unresolved_intervals: int
     samples_used: int
     non_finite_evaluations: int
+    first_evaluation_error: str | None = None
+
+
+def _interval_converged(lo: float, hi: float, tol: float) -> bool:
+    """搜尋區間是否已經縮到不能再縮（模組內部使用）。
+
+    兩種情況都算收斂：寬度小於 `tol`，或寬度已到該量級下浮點數的最小
+    間距。後者是必要的：`|x|` 約 6e5 時相鄰浮點數相距約 1.2e-10，已經
+    大於預設 `tol=1e-10`，只看 `tol` 的話區間永遠縮不到位，乾淨的根會
+    被回報成未收斂。
+    """
+    width = hi - lo
+    return width < tol or width <= 2.0 * math.ulp(max(abs(lo), abs(hi)))
 
 
 def _bisect_root(
@@ -946,7 +1076,7 @@ def _bisect_root(
             lo, f_lo = mid, f_mid
         else:
             hi, f_hi = mid, f_mid
-        if (hi - lo) < tol:
+        if _interval_converged(lo, hi, tol):
             return (lo + hi) / 2.0, True
     return (lo + hi) / 2.0, False
 
@@ -988,7 +1118,7 @@ def _minimize_abs_f(
     d = a + _GOLDEN_RATIO * (b - a)
     fc = abs(f(c))
     fd = abs(f(d))
-    converged = (b - a) < tol
+    converged = _interval_converged(a, b, tol)
     for _ in range(max_iter):
         if not (math.isfinite(fc) and math.isfinite(fd)):
             return (a + b) / 2.0, False
@@ -1002,7 +1132,7 @@ def _minimize_abs_f(
             a, c, fc = c, d, fd
             d = a + _GOLDEN_RATIO * (b - a)
             fd = abs(f(d))
-        converged = (b - a) < tol
+        converged = _interval_converged(a, b, tol)
     if not (math.isfinite(fc) and math.isfinite(fd)):
         return (a + b) / 2.0, False
     return (a + b) / 2.0, converged
@@ -1109,9 +1239,40 @@ def solve_scalar_parameter(
 
     回傳：`ParameterSolveResult`。
 
+    **識別寬度檢查**：通過上述兩關的候選，只說明「那一點」夠好。每個
+    候選往兩側各走一格寬（`(hi - lo) / (samples - 1)`）再求值一次，那裡
+    的殘差仍在 `residual_tol` 內，代表價格對這個參數幾乎不敏感、達標區
+    的半寬至少一格，自變數沒有被識別出來——這時回報 `"unconverged"`
+    （計入 `unresolved_intervals`，`residual` 帶回那個達標的殘差），並
+    把這個候選從 `candidates` 移除，不回報位數很多的點估計。連續兩個
+    以上的取樣點殘差達標、一格之內卻沒有候選（例如價格完全不隨參數
+    變動）也是同一種情況。探測點落在搜尋範圍外的那一側不探測；探測點
+    算不出來時，那一側的檢查沒做成，同樣回報 `"unconverged"`，候選留在
+    `candidates`。
+
+    這項檢查以取樣格為尺：達標區半寬不到一格時看不到；`samples` 越大，
+    要求分辨的精度越高，同一個函式可能從 `"single_candidate"` 變成
+    `"unconverged"`。遇到這種情況，要嘛接受參數在這個殘差容差下分不到
+    那麼細，要嘛依模型的量級把 `residual_tol` 調小。`samples=2` 時一格
+    就是整個搜尋範圍，只會探測較遠的那個邊界，能看到的平坦區有限。
+
+    **貼著搜尋邊界的偶重根**：與邊界的距離在 `tol` 以內時，分不出它和
+    「`|f|` 一路降到邊界、根在範圍外」的差別，不列為候選；要找這種根，
+    把搜尋範圍往外放寬一點。
+
+    **`f` 拋出的定義域錯誤**：`f` 拋 `ValueError` 或 `ArithmeticError`
+    時，視同在該點算不出來（計入 `non_finite_evaluations`，第一則訊息
+    記在 `first_evaluation_error`），處理方式與回傳 `NaN` 相同。本模組的
+    正算函式用 `ValueError` 表示輸入落在定義域外，搜尋範圍跨過定義域
+    邊界時，那一段是沒被有效評估，不是整個反解失敗。
+
     Raises:
-        ValueError: `hi <= lo`、`samples < 2`，或 `lo`／`hi`／`tol`／
-            `residual_tol` 非有限（`NaN`／`inf`）。
+        ValueError: `hi <= lo`、`samples < 2`、`max_iter < 1`、
+            `tol <= 0`、`residual_tol < 0`、`lo`／`hi`／`tol`／
+            `residual_tol` 或搜尋範圍寬度非有限（`NaN`／`inf`），或 `tol`
+            大到候選去重的容差（`tol` 的 4 倍）達到取樣格寬——那會把
+            不同取樣格的候選併成一個。
+        TypeError: `samples` 或 `max_iter` 不是整數（布林值也不接受）。
     """
     _require_finite("lo", lo)
     _require_finite("hi", hi)
@@ -1119,18 +1280,55 @@ def solve_scalar_parameter(
     _require_finite("residual_tol", residual_tol)
     if hi <= lo:
         raise ValueError("搜尋範圍上界必須大於下界")
+    if isinstance(samples, bool) or isinstance(max_iter, bool):
+        raise TypeError("samples 與 max_iter 必須是整數，不接受布林值")
+    # operator.index 接受各種整數型別（含 numpy 整數），對浮點數拋 TypeError。
+    samples = operator.index(samples)
+    max_iter = operator.index(max_iter)
     if samples < 2:
         raise ValueError("取樣點數必須 >= 2")
+    if max_iter < 1:
+        raise ValueError(f"max_iter 必須 >= 1，收到 {max_iter!r}")
+    if tol <= 0:
+        raise ValueError(f"tol 必須 > 0，收到 {tol!r}")
+    if residual_tol < 0:
+        raise ValueError(f"residual_tol 不得為負，收到 {residual_tol!r}")
+    cell_width = _require_finite("搜尋範圍寬度 hi - lo", hi - lo) / (samples - 1)
+    # 候選去重的容差：同一個根被變號分支與局部極小分支各找到一次時，
+    # 兩個估計值各自離真根不超過 tol 的一半，取 4 倍留餘裕；另外不得
+    # 小於該量級下浮點數的最小間距。它必須小於取樣格寬，否則不同取樣格
+    # 的候選會被併成一個（tol=0.01 時相距 0.05 的兩個根曾被併成單一候選）。
+    merge_tol = max(tol * 4, 1e-9, 8.0 * math.ulp(max(abs(lo), abs(hi))))
+    if merge_tol >= cell_width:
+        raise ValueError(
+            f"tol、samples 與搜尋範圍的組合無法分辨相鄰取樣格：候選去重的容差 "
+            f"{merge_tol!r}（tol 的 4 倍，下限 1e-9）已達到取樣格寬 {cell_width!r}；"
+            "請調小 tol、減少 samples 或放寬搜尋範圍"
+        )
 
     non_finite_evaluations = 0
+    first_evaluation_error: str | None = None
 
     def _eval(x: float) -> float:
         """`f` 求值的唯一入口（模組內部使用）：取樣、二分法、黃金分割
         三條路徑都必須經過這裡，讓非有限求值一律被計數，不被任何一條
         路徑靜默忽略（v1.3.2 修正第四輪 Codex review 發現的缺陷二）。
+
+        `f` 拋出 `ValueError` 或 `ArithmeticError`（除以零、溢位）時，
+        視同在該點算不出來：記下第一則訊息、計入非有限求值、回傳
+        `NaN`。本模組自己的正算函式就是用 `ValueError` 表示「輸入落在
+        定義域外」，反解的搜尋範圍跨過定義域邊界時，那一段是沒被有效
+        評估，不是整個反解失敗。其他例外（`TypeError` 等程式錯誤）
+        照常往外拋。
         """
-        nonlocal non_finite_evaluations
-        value = f(x)
+        nonlocal non_finite_evaluations, first_evaluation_error
+        try:
+            value = f(x)
+        except (ValueError, ArithmeticError) as exc:
+            non_finite_evaluations += 1
+            if first_evaluation_error is None:
+                first_evaluation_error = f"x={x!r}：{type(exc).__name__}: {exc}"
+            return math.nan
         if not math.isfinite(value):
             non_finite_evaluations += 1
         return value
@@ -1143,7 +1341,6 @@ def solve_scalar_parameter(
     unresolved = 0
 
     def _add_root_if_new(candidate: float) -> None:
-        merge_tol = max(tol * 10, 1e-9)
         for existing in roots:
             if math.isclose(existing, candidate, abs_tol=merge_tol):
                 return
@@ -1177,36 +1374,121 @@ def solve_scalar_parameter(
     if math.isfinite(fs[-1]) and fs[-1] == 0.0:
         _consider(xs[-1], converged=True)
 
-    # 分支二：|f| 局部極小偵測 + 黃金分割搜尋（補足偶重根盲點）。三個
-    # 樣本點只要有一個非有限就整個窗口跳過（已由分支一對應的相鄰點對
-    # 計入 unresolved_intervals，這裡不重複計數）。已收斂但殘差真的
-    # 超標的候選單純捨棄，不計入 unresolved_intervals（見上方
+    # 分支二：|f| 局部極小偵測 + 黃金分割搜尋（補足偶重根盲點）。已收斂
+    # 但殘差真的超標的候選單純捨棄，不計入 unresolved_intervals（見上方
     # docstring）；未收斂的候選一律計入 unresolved_intervals，不得因為
-    # 殘差恰好夠小就接受（v1.3.2 修正缺陷一）。
-    for i in range(1, len(xs) - 1):
-        f_prev, f_cur, f_next = fs[i - 1], fs[i], fs[i + 1]
-        if not (math.isfinite(f_prev) and math.isfinite(f_cur) and math.isfinite(f_next)):
+    # 殘差恰好夠小就接受（v1.3.2 修正缺陷一），並帶回它的殘差。
+    def _search_local_minimum(left: float, right: float, boundary: float | None = None) -> None:
+        nonlocal unresolved
+        candidate, converged = _minimize_abs_f(_eval, left, right, tol, max_iter)
+        residual = _eval(candidate)
+        if not math.isfinite(residual):
+            unresolved += 1
+            return
+        if not converged:
+            unresolved += 1
+            rejected_residuals.append(residual)
+            return
+        if boundary is not None and abs(candidate - boundary) < max(
+            tol, 8.0 * math.ulp(max(abs(lo), abs(hi)))
+        ):
+            # |f| 一路降到搜尋邊界：極小值在邊界上（與邊界的距離已在自變數
+            # 容差內，或只差幾個浮點數間距，分不出是不是邊界本身），根
+            # 如果有，是在範圍外。不得把邊界當答案，即使邊界的殘差剛好在
+            # 容差內。|x| 很大時 |f| 量化後會平手，黃金分割可能離開邊界
+            # 幾個間距，所以用 8 個間距、與候選去重容差同一把尺。
+            return
+        if abs(residual) <= residual_tol:
+            _add_root_if_new(candidate)
+        # else：已收斂但殘差真的超標，代表這裡真的沒有根，捨棄且不計入
+        # unresolved_intervals（既有行為，見上方 docstring）。
+
+    # 把取樣點依 |f| 分成「等值連續段」，段的兩側都嚴格較大才算局部
+    # 極小。段長為 1 是一般的凹點；段長大於 1 是平手——偶重根剛好落在
+    # 兩個取樣點正中間時，兩點的 |f| 相等，只認「單點嚴格最小」會漏掉它。
+    # 貼著搜尋邊界的段只要求內側嚴格較大（端點格裡的偶重根，含平手），
+    # 搜尋結果落在邊界上的不採用。整段都相等（常數函式）沒有哪一側較
+    # 大，不搜尋。平台高度在 residual_tol 內時會產生候選，交給分支三的
+    # 識別寬度檢查處理。段內或相鄰的取樣點只要有一個非有限就整段跳過
+    # （已由分支一對應的相鄰點對計入 unresolved_intervals，不重複計數）。
+    magnitudes = [abs(v) if math.isfinite(v) else math.nan for v in fs]
+    last = len(xs) - 1
+    start = 0
+    while start <= last:
+        end = start
+        while end < last and magnitudes[end + 1] == magnitudes[start]:
+            end += 1
+        level = magnitudes[start]
+        left_higher = start > 0 and magnitudes[start - 1] > level
+        right_higher = end < last and magnitudes[end + 1] > level
+        if left_higher and right_higher:
+            _search_local_minimum(xs[start - 1], xs[end + 1])
+        elif start == 0 and right_higher:
+            _search_local_minimum(xs[0], xs[end + 1], boundary=xs[0])
+        elif end == last and left_higher:
+            _search_local_minimum(xs[start - 1], xs[last], boundary=xs[last])
+        start = end + 1
+
+    # 分支三：識別寬度檢查。候選通過「區間收斂」與「殘差達標」兩關，
+    # 只說明那一點夠好；「夠好」的區域如果寬到一格以上，價格對這個參數
+    # 幾乎不敏感，自變數其實沒有被識別出來（expectations-and-decisions.md
+    # 3.3：殘差小不等於參數被識別）。分兩步檢查，都計入未解區間並帶回
+    # 那個達標的殘差，讓狀態落到 unconverged。
+    #
+    # (1) 取樣點：殘差達標、一格之內卻沒有候選能解釋的取樣點，每一段
+    #     連續的計為一個未解區間（例如價格完全不隨參數變動、跳點旁邊的
+    #     平台、局部極小搜尋沒找回取樣點本身就有的達標值）。只有一種
+    #     情況不算：單獨一個、剛好就是搜尋邊界的取樣點——那通常是根在
+    #     範圍外不遠處，屬於「沒偵測到」，放寬範圍就找得到。
+    near_limit = cell_width * (1.0 - 1e-9)
+    run_start = -1
+    for index, (x, value) in enumerate([*zip(xs, fs, strict=True), (math.nan, math.nan)]):
+        acceptable = math.isfinite(value) and abs(value) <= residual_tol
+        explained = any(abs(x - root) < near_limit for root in roots)
+        if acceptable and not explained:
+            if run_start < 0:
+                run_start = index
             continue
-        mag_prev, mag_cur, mag_next = abs(f_prev), abs(f_cur), abs(f_next)
-        # 兩側都嚴格較大才算「真的凹下去」的局部極小；只要求 <=（非嚴格）
-        # 會把完全平坦的區段（|f| 到處相等，例如不連續函式兩側各自的常數
-        # 平台）也當成候選，只要 residual_tol 剛好比平台高度寬鬆就會產生
-        # 大量與根無關的假候選（見 v1.3.1 修正紀錄）。要求兩側嚴格排除了
-        # 平坦區段，也排除了「平台一路銜接到跳躍點」這種單側嚴格的情況，
-        # 只保留真正兩側都下降的凹點——即偶重根「觸底不變號」的典型形狀。
-        if mag_cur < mag_prev and mag_cur < mag_next:
-            candidate, converged = _minimize_abs_f(_eval, xs[i - 1], xs[i + 1], tol, max_iter)
-            residual = _eval(candidate)
-            if not math.isfinite(residual):
+        if run_start >= 0:
+            lone_boundary_sample = index - run_start == 1 and run_start in (0, last)
+            if not lone_boundary_sample:
                 unresolved += 1
-                continue
-            if not converged:
-                unresolved += 1
-                continue
-            if abs(residual) <= residual_tol:
-                _add_root_if_new(candidate)
-            # else：已收斂但殘差真的超標，代表這裡真的沒有根，捨棄且
-            # 不計入 unresolved_intervals（既有行為，見上方 docstring）。
+                rejected_residuals.append(fs[run_start])
+            run_start = -1
+
+    # (2) 探測點：每個候選往兩側各走一格寬再求值一次。那裡的殘差仍然
+    #     達標，代表達標區的半寬至少一格，這個候選不算被識別出來，從
+    #     candidates 移除。落在搜尋範圍外的那一側不探測；兩側都在範圍外
+    #     （`samples=2`，一格就是整個範圍）時，改探測較遠的那個邊界。
+    #     探測點算不出來（非有限）時，那一側的檢查沒做成，計為未解區間，
+    #     候選留在 candidates 當部分結果。
+    slack = cell_width * 1e-9
+    identified: list[float] = []
+    for root in roots:
+        probes = [
+            min(max(probe, lo), hi)
+            for probe in (root - cell_width, root + cell_width)
+            if lo - slack <= probe <= hi + slack
+        ]
+        if not probes:
+            probes = [lo if root - lo >= hi - root else hi]
+        flat_residual: float | None = None
+        probe_unevaluated = False
+        for probe in probes:
+            probe_value = _eval(probe)
+            if not math.isfinite(probe_value):
+                probe_unevaluated = True
+            elif abs(probe_value) <= residual_tol:
+                flat_residual = probe_value
+                break
+        if flat_residual is not None:
+            unresolved += 1
+            rejected_residuals.append(flat_residual)
+            continue
+        if probe_unevaluated:
+            unresolved += 1
+        identified.append(root)
+    roots = identified
 
     if unresolved > 0:
         best_residual = min(rejected_residuals, key=abs) if rejected_residuals else None
@@ -1219,6 +1501,7 @@ def solve_scalar_parameter(
             unresolved_intervals=unresolved,
             samples_used=samples,
             non_finite_evaluations=non_finite_evaluations,
+            first_evaluation_error=first_evaluation_error,
         )
     if len(roots) == 1:
         root = roots[0]
@@ -1231,6 +1514,7 @@ def solve_scalar_parameter(
             unresolved_intervals=0,
             samples_used=samples,
             non_finite_evaluations=non_finite_evaluations,
+            first_evaluation_error=first_evaluation_error,
         )
     if len(roots) > 1:
         return ParameterSolveResult(
@@ -1242,6 +1526,7 @@ def solve_scalar_parameter(
             unresolved_intervals=0,
             samples_used=samples,
             non_finite_evaluations=non_finite_evaluations,
+            first_evaluation_error=first_evaluation_error,
         )
     return ParameterSolveResult(
         status="no_candidate_in_range",
@@ -1252,4 +1537,5 @@ def solve_scalar_parameter(
         unresolved_intervals=0,
         samples_used=samples,
         non_finite_evaluations=non_finite_evaluations,
+        first_evaluation_error=first_evaluation_error,
     )

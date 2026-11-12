@@ -34,7 +34,7 @@ SEC 全文的程式化下載與 User-Agent 設定見 customize-your-framework.md
 不是換資料源就能解決，須在報告內明示處理方式。
 
 ::: caveat
-**一、分部揭露細緻度不同 → SOTP 拆解難度不同。** 美股 10-K 的 segment 揭露通常給到分部營收、營業利益與資產；台股 IFRS 8 部門資訊常只有兩、三段且口徑粗。**台股標的做 SOTP 時，若分部獲利需自行推估，必須在 Caveats 明寫推估方法與誤差來源**，並把該分部的倍數往保守端取。
+**一、分部揭露細緻度不同 → SOTP 拆解難度不同。** 美股 10-K 的 segment 揭露通常給到分部營收、營業利益與資產；台股 IFRS 8 部門資訊常只有兩、三段且口徑粗。**台股標的做 SOTP 時，若分部獲利需自行推估，必須在 Caveats 明寫推估方法與誤差來源**；分攤以有依據的區間表達，誤差大到主導結論時，依 `equity-valuation-discipline/references/valuation-paths.md` 1.2 把分部加總降為輔助方法，主結論改由其他方法承擔。
 
 **美股亦有反例**：宣告 `one reportable segment` 的公司可能仍提供**產品線毛利率**。這**不是**分部獲利揭露——SOTP 需要分部**營業利益**，營業費用未分攤即等同捏造，應判為「單一事業體」。
 
@@ -59,5 +59,5 @@ SEC 全文的程式化下載與 User-Agent 設定見 customize-your-framework.md
 
 - 估值比較表須含「原幣」「換算幣別」「匯率與匯率基準日」三欄。
 - 同業倍數比較**每列標查價日與會計口徑**。
-- 控股／流動性折價：兩市場**套用同一區間**，不因美股「conglomerate discount 較被市場定價」而放寬。
+- 控股／流動性折價：兩市場用**同一套判斷**，依 `equity-valuation-discipline/references/valuation-paths.md` 1.4 先確認控股成本、治理、稅務、資本配置或變現限制是否已進模型，未進模型才以折價承接；判斷標準不因美股「conglomerate discount 較被市場定價」而放寬。
 - 各標的的取價路由分別依 `price-routing` 判定。
