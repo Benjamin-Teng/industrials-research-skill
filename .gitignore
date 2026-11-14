@@ -23,3 +23,4 @@ docs/
 
 # Cowork 交換用 bundle，不進版控
 Claude outputs/
+.kata.local.toml
