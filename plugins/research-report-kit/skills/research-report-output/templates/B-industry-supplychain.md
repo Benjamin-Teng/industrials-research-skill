@@ -6,7 +6,7 @@ market: TW+US                    # 產業題材多半跨市場；單一市場則
 ticker: 〈主要相關標的，可留空〉
 version: v1.0
 date: YYYY-MM-DD
-price_asof: YYYY-MM-DD
+price_asof: YYYY-MM-DD 正常盤收盤
 author: 〈你的名字或機構〉
 framework: 〈你的方法論文件名 vX.Y〉 ＋ 研究報告輸出規範 v2.0
 rating: 〈產業評等／結論標籤〉
@@ -23,8 +23,8 @@ decision_policy_source: unspecified
 kpi:
   - {label: 市場規模, value: "US$0.0bn", note: "2026e，〈機構〉口徑"}
   - {label: CAGR, value: "00%", note: "2026–2030e", tone: bull}
-  - {label: 最緊張環節, value: "〈環節名〉", note: 交期 00 週}
-  - {label: 最大變數, value: "〈變數〉", note: 影響 00% 需求, tone: bear}
+  - {label: 最緊張環節, value: "〈環節名〉", note: "交期 00 週"}
+  - {label: 最大變數, value: "〈變數〉", note: "影響 00% 需求", tone: bear}
 ---
 
 ## 一、TL;DR

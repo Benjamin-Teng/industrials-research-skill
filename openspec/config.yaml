@@ -1,0 +1,20 @@
+schema: spec-driven
+
+context: |
+  Language: 繁體中文（台灣）
+  All artifacts must be written in 繁體中文（台灣）.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  權威檔（以這些檔為準，artifact 只引用不複寫）：
+  - AGENTS.md：repo 概觀、品質門檻、唯讀沙箱的驗證指令、版本同步、「OpenSpec 分流參數」。
+  - 方法論單一來源：見 AGENTS.md「這個 repo 是什麼」列出的三份方法檔。
+  - 報告輸出規格：plugins/research-report-kit/skills/research-report-output/references/output-spec.md。
+  - 變更紀錄：plugins/research-report-kit/CHANGELOG.md。
+
+rules:
+  specs:
+    - '主規格（openspec/specs/<capability>/spec.md）還不存在的 capability，delta 只用 ## ADDED Requirements，並寫一段 ## Purpose。'
+  tasks:
+    - '標題下第一行寫執行路徑，格式見 ~/.claude/guides/openspec-workflow.md「執行路徑分流」。'
+    - '每個核取方塊行結尾標對應的 requirement：（需求：<Requirement 名稱>）或（infra）。'
+    - '每個 Scenario 至少一個寫測試的 task，標明測試位置：（測試：tests/<檔名>.py::<函式名>）。'

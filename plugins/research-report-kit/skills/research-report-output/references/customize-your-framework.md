@@ -85,11 +85,12 @@ disclaimer: 本報告由〈機構〉編製，僅供內部參考，不構成投�
 
 | 想改什麼 | 改哪裡 |
 |---|---|
-| 主色（深藍 `#16324f`） | CSS 開頭的顏色變數／`--brand` 相關宣告 |
-| 頁面邊界、紙張大小 | `@page` 區塊的 `size` 與 `margin` |
+| 主色（深藍 `#16324f`） | CSS 開頭的顏色變數 `--navy`、`--navy-soft` |
+| 頁面邊界 | `@page` 區塊的 `margin` |
+| 紙張大小 | `md2pdf.py` 呼叫 `page.pdf()` 時的 `format="A4"`（CSS 的 `size` 不會生效） |
 | 內文與表格字級 | `body` 的 `font-size`、`table` 的 `font-size` |
 | 中文字型 | `font-family` 串列（容器內先用 `fc-list \| grep -i cjk` 確認有哪些） |
-| 頁尾三欄內容 | `@page` 的 `@bottom-left` / `@bottom-center` / `@bottom-right`，以及 `md2pdf.py` 的 footer 組裝段 |
+| 頁尾三欄內容與字型 | `md2pdf.py` 的 `FOOTER_TPL`（頁尾不走 `report.css`） |
 | 標籤徽章（l1/l2/l3）配色 | `.tag.l1` / `.tag.l2` / `.tag.l3` |
 | 提示框（bull/bear/caveat/note）配色 | 對應的 class 區塊 |
 
@@ -105,7 +106,8 @@ disclaimer: 本報告由〈機構〉編製，僅供內部參考，不構成投�
 
 ```bash
 cd /path/to/research-report-kit
-zip -r ~/research-report-kit.plugin . -x "*.DS_Store" -x "__pycache__/*"
+rm -f ~/research-report-kit.plugin   # 先刪舊檔：zip 對既有封存是更新，已刪除的 skill 會留在裡面
+zip -r ~/research-report-kit.plugin . -x "*.DS_Store" -x "*__pycache__*"
 ```
 
 產出的 `.plugin` 檔可直接在 Cowork／Claude Code 安裝。照上面三處同步改完版號再打包，之後才分得清版本。

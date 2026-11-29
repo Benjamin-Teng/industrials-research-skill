@@ -54,7 +54,7 @@ date: 2026-08-06                           # ★ 發布日
 price_asof: 2026-08-05 正常盤收盤           # ★ A／B／C 型使用；D、E 型不使用。市場數據基準日與口徑（三件套）
 author: 〈你的名字或機構〉                   # ★
 framework: 〈方法論文件名 vX.Y〉             # ★ 本報告套用的上位框架與版本
-methodology_version: expectations-v1       # ★ A、D、E 型必填；A 型 `expectations-v1`、D 型 `business-industry-v1`、E 型 `product-technology-v1`（見下方三者分開說明）
+methodology_version: expectations-v1       # ★ A–E 型必填；A／B／C 型 `expectations-v1`、D 型 `business-industry-v1`、E 型 `product-technology-v1`（見下方三者分開說明）
 research_question: 〈本次要驗證的投資命題〉  # ★ 一句話、可證偽（FR-01）
 as_of: 2026-08-05 18:00                    # ★ 本次可用資訊截止日期與時間（FR-01）
 strategy_type: fundamental                 # fundamental / catalyst / monitoring；未定填 unknown 並說明影響
@@ -71,14 +71,14 @@ disclaimer: 〈封面免責條款全文〉            # 選填；不填則用產
 baseline_of: 2026-08-13 Investor Day       # 選填；未來 30 天內有已排定事件、或事件已發生但結果未取得時必填
 kpi:                                       # ★ 首頁 KPI 摘要卡，3–5 張
   - {label: 現價, value: "NT$28.5", note: "2026-08-05 正常盤收盤"}
-  - {label: 核心價格隱含要求, value: "〈成長率／利潤率組合〉", note: 條件性假設組合}
-  - {label: 內在價值區間 V0, value: "34–41", note: 三情境, tone: bull}
-  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "11%", note: 機率加權}
-  - {label: 熊情境持有期損失, value: "-18%", note: 非最大損失, tone: bear}
+  - {label: 核心價格隱含要求, value: "〈成長率／利潤率組合〉", note: "條件性假設組合"}
+  - {label: 內在價值區間 V0, value: "34–41", note: "三情境", tone: bull}
+  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "11%", note: "機率加權"}
+  - {label: 熊情境持有期損失, value: "-18%", note: "非最大損失", tone: bear}
 ---
 ```
 
-`tone` 可填 `bull`／`bear`／留空（中性）。B 型的 KPI 卡改放市場規模、CAGR、關鍵瓶頸環節、滲透率；C 型改放本期問題數、A/B 級證據數、部位動作數、Brier 分數。A 型 KPI 卡可含現價、核心價格隱含要求、內在價值區間、指定持有期成本後預期報酬、熊情境持有期損失；**未知項不填零，缺值行為見下方**；⛔ **不得把熊情境持有期損失標為最大可能損失**。
+KPI 卡的 `value`、`note` 一律加雙引號：沒加引號時，半形逗號（`NT$1,234`、`10-K, Item 1A`）後面的字會被 YAML 當成另一個欄位，`#` 後面的字會被當成註解。被逗號切出來的多餘欄位，產檔器會停止並列出是第幾張卡、哪個欄位：KPI 卡只接受 `label`、`value`、`note`、`tone`；被 `#` 切掉的字產檔器看不到，只能靠引號預防。`tone` 可填 `bull`／`bear`／留空（中性）。B 型的 KPI 卡改放市場規模、CAGR、關鍵瓶頸環節、滲透率；C 型改放本期問題數、A/B 級證據數、部位動作數、Brier 分數。A 型 KPI 卡可含現價、核心價格隱含要求、內在價值區間、指定持有期成本後預期報酬、熊情境持有期損失；**未知項不填零，缺值行為見下方**；⛔ **不得把熊情境持有期損失標為最大可能損失**。
 
 D 型的 KPI 卡只放業務指標（營收來源數與最大來源的利潤占比、前五大客戶集中度、利潤集中的產業環節、主導業務變數）。
 
@@ -92,7 +92,7 @@ E 型的 KPI 卡由互動頁的 `META.kpi` 提供，3–5 張。
 
 | 欄位 | 管的是什麼 | 誰改它 |
 |---|---|---|
-| `methodology_version` | 本報告套用的**方法論主版本**（如 `expectations-v1`），對應所屬方法論的代際：A 型為 equity-valuation-discipline 的 `expectations-v1`，D 型為 business-industry-analysis 的 `business-industry-v1`，E 型為 product-technology-walkthrough 的 `product-technology-v1` | 方法論改版時才變 |
+| `methodology_version` | 本報告套用的**方法論主版本**（如 `expectations-v1`），對應所屬方法論的代際：A／B／C 型為 equity-valuation-discipline 的 `expectations-v1`，D 型為 business-industry-analysis 的 `business-industry-v1`，E 型為 product-technology-walkthrough 的 `product-technology-v1` | 方法論改版時才變 |
 | `version`（front matter 既有欄位） | **這份報告**本身的版本（`v1.0`／`v1.1`／`v2.0`），見第一章版本語意 | 每次補資料或結論改變時變 |
 | plugin manifest 的 semver | **這個 plugin 套件**的版本（`plugin.json`） | plugin 發布新版時變 |
 
@@ -100,7 +100,7 @@ E 型的 KPI 卡由互動頁的 `META.kpi` 提供，3–5 張。
 
 ### 2.2 `rating` 必須與 `decision_status` 一致
 
-`rating` 是**閱讀用的評等文字**，`decision_status` 是**機器可讀的條件門檻結果**（定義見 `equity-valuation-discipline/references/expectations-and-decisions.md` 第 11 節）。兩者必須一致，對應規則：
+A 型的 `rating` 是**閱讀用的評等文字**，`decision_status` 是**機器可讀的條件門檻結果**（定義見 `equity-valuation-discipline/references/expectations-and-decisions.md` 第 11 節）。兩者必須一致，對應規則：
 
 | `decision_status` | `rating` 應填 |
 |---|---|
@@ -108,7 +108,7 @@ E 型的 KPI 卡由互動頁的 `META.kpi` 提供，3–5 張。
 | `watch` | 觀察 |
 | `avoid` | 回避 |
 
-⛔ 兩者不一致視為未完成；改其中一個必須同步改另一個。
+⛔ 兩者不一致視為未完成；改其中一個必須同步改另一個。B／C 型的 `rating` 填產業評等或結論標籤，不套這張對照表；D、E 型不使用 `rating`。
 
 ### 2.3 新增欄位的缺值行為
 
@@ -325,7 +325,7 @@ playwright install chromium
 
 1. `.md` 與 `.pdf` 皆已產出，PDF 由該 md 直接生成，未手改。
 2. A／B／C 型：front matter 必填欄位齊全（含 `market`、`framework` 版本、`methodology_version`、`research_question`、`as_of`）；KPI 卡 3–5 張且與內文數字一致、未知項未填零；價格均有幣別前綴與「數值＋日期＋盤別」三件套。D 型：front matter 依 D 骨架、只用 D 骨架欄位；KPI 卡 3–5 張、只放業務指標、與內文數字一致、未知項未填零；`disclaimer` 用 D 骨架版本。E 型：front matter 由 `build_walkthrough_md.py` 依互動頁 `META` 產生（缺值時腳本已停止）；KPI 卡 3–5 張、與內文數字一致、未知項未填零；`type` 為「產品技術研究」、`methodology_version` 為 `product-technology-v1`。
-2.1 D、E 型不適用。`rating` 與 `decision_status` 一致（見第二章 2.2）；提出 edge 結論者 `edge_status` 已填且不高於 `hypothesis_only`，除非補齊對應證據。
+2.1 A 型：`rating` 與 `decision_status` 一致（見第二章 2.2）。A／B／C 型：提出 edge 結論者 `edge_status` 已填且不高於 `hypothesis_only`，除非補齊對應證據。
 3. 檔名符合第一章規則；版本語意正確（結論改變＝主版號進位）；輸出模式後綴正確。
 4. 抽查 PDF：封面資訊正確、目錄無斷字、寬表未溢出版面（**欄數 >7 已拆表**）、頁碼正常、提示框顏色語意正確。
 5. 資料層級標籤已標；A／B／C 型：查價日已標；D 型：會計期間已標；E 型：查證日與來源分級已標；`l3` 資訊未被用作基準假設；一手取證失敗處已依 4.3 明寫。

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### 行為變更（升級時要注意）
+
+- **`md2pdf.py` 檢查 KPI 卡的結構**：`kpi` 必須是清單、每張卡必須是 key: value 對照表，欄位只能是
+  `label`、`value`、`note`、`tone`；不符時停止產檔，指出第幾張卡與哪個欄位。最常見的原因是值沒加引號，
+  半形逗號（`NT$1,234`、`10-K, Item 1A`）後面的字被 YAML 切成另一個欄位，舊版照樣產出、KPI 卡只印前半句。
+  卡片寫成一般字串或 `kpi` 不是清單時，舊版會直接崩潰。
+- KPI 卡留空的欄位（例如 `tone:`）印成空白，不再出現 `None`。
+
+### 文件
+
+- 四份模板與 `SKILL.md`、`output-spec.md` 的 KPI 範例，`note` 一律加雙引號。
+- B、C 模板的 `price_asof` 補上盤別；`methodology_version` 的必填範圍與 `rating` 對照表的適用範圍，
+  在模板與 `output-spec.md` 之間統一（對照表只適用 A 型）。
+- `customize-your-framework.md` 的改樣式對照表對齊實作：主色變數是 `--navy`、紙張大小在 `md2pdf.py` 的
+  `format`、頁尾在 `FOOTER_TPL`；打包指令排除各層的 `__pycache__`。
+- README 註明 Claude Desktop 的 `description` 上限 200 字元，以及超過上限的三個 skill。
+
 ## v1.8.1 — 2026-11-12
 
 修正版：全專案掃描一輪，把找到的問題一次修掉。掃描分四區（估值數值核心、報告輸出、技術拆解、文件一致性），

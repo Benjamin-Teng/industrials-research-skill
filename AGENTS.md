@@ -75,7 +75,7 @@ Linux／macOS 把 `.venv/Scripts/` 換成 `.venv/bin/`，去掉 `.exe`。
 ## 盲測資料的讀取範圍
 
 `docs/blind-tests/` 存放樣本外名單、評分表與受測輸出，只有盲測保管員讀。
-實作、審查與 Codex review 的讀取範圍是 `plugins/`、`tests/`、`evals/`、`docs/superpowers/` 與根目錄文件。
+實作、審查與 Codex review 的讀取範圍是 `plugins/`、`tests/`、`evals/`、`openspec/` 與根目錄文件。
 
 ## 版本與發布
 
@@ -86,4 +86,18 @@ Linux／macOS 把 `.venv/Scripts/` 換成 `.venv/bin/`，去掉 `.exe`。
 - `plugins/research-report-kit/.claude-plugin/plugin.json`
 - `plugins/research-report-kit/.codex-plugin/plugin.json`
 
-⛔ 不要 commit 或 push，除非使用者明確要求。
+commit 與 push 的分工：
+
+- 功能分支（`fix/<slug>`、`feat/<slug>` 等）上的 commit 由執行步驟（SDD 迴圈或 `openspec-apply-change`）自行做。
+- main 上的 commit 與任何 push，等使用者明確要求才做。
+
+## OpenSpec 分流參數
+
+計畫層由 OpenSpec 承擔（`openspec/`），流程見 `~/.claude/guides/openspec-workflow.md`。執行路徑分流用下面兩份清單：
+
+- **模組**：`plugins/research-report-kit/skills/<skill>/scripts/` 底下每一支 `.py` 算一個模組；
+  `tests/` 不算模組。
+- **高風險路徑**：
+  - `plugins/research-report-kit/skills/equity-valuation-discipline/scripts/valuation_math.py`（數值計算核心）
+  - `.claude-plugin/marketplace.json`、`plugins/research-report-kit/.claude-plugin/plugin.json`、
+    `plugins/research-report-kit/.codex-plugin/plugin.json`（發布設定）

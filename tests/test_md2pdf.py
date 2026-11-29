@@ -89,6 +89,68 @@ def test_broken_front_matter_raises(text: str) -> None:
         md2pdf.split_front_matter(text)
 
 
+# ---------------------------------------------------------------- KPI 結構檢查
+_KPI_UNQUOTED_COMMA = "---\nkpi:\n  - {label: 市值, value: \"NT$1,234\", note: 合計 NT$1,234 億}\n---\n"
+
+
+def test_kpi_unquoted_comma_extra_key_raises() -> None:
+    with pytest.raises(md2pdf.FrontMatterError) as exc_info:
+        md2pdf.split_front_matter(_KPI_UNQUOTED_COMMA)
+    msg = str(exc_info.value)
+    assert "第 1 張" in msg
+    assert "234 億" in msg
+    assert "雙引號" in msg
+    assert "\n" not in msg
+
+
+def test_kpi_quoted_values_pass_and_render_whole() -> None:
+    meta, _ = md2pdf.split_front_matter(
+        "---\nkpi:\n  - {label: 市值, value: \"NT$1,234\", note: \"合計 NT$1,234 億\", tone: bull}\n---\n"
+    )
+    html_out = md2pdf.kpi_html(meta["kpi"])
+    assert "合計 NT$1,234 億" in html_out
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("---\nkpi:\n  - 現價 NT$28.5\n---\n", "第 1 張"),  # 卡片是字串
+        ("---\nkpi: 現價 NT$28.5\n---\n", "清單"),  # kpi 不是清單
+    ],
+)
+def test_kpi_bad_structure_raises(text: str, expected: str) -> None:
+    with pytest.raises(md2pdf.FrontMatterError, match=expected) as exc_info:
+        md2pdf.split_front_matter(text)
+    assert "kpi" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "---\ntitle: T\n---\n",  # 沒有 kpi
+        "---\ntitle: T\nkpi:\n---\n",  # kpi: 不填值
+    ],
+)
+def test_kpi_absent_or_empty_passes(text: str) -> None:
+    meta, _ = md2pdf.split_front_matter(text)
+    assert md2pdf.kpi_html(meta.get("kpi")) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "---\nkpi:\n  - {label: 現價, value: \"NT$28.5\", note: , tone: }\n---\n",  # note、tone 留空
+        "---\nkpi:\n  - {label: , value: \"NT$28.5\", note: }\n---\n",  # label 留空
+    ],
+)
+def test_kpi_null_values_render_blank(text: str) -> None:
+    meta, _ = md2pdf.split_front_matter(text)
+    html_out = md2pdf.kpi_html(meta["kpi"])
+    assert "None" not in html_out
+    assert 'class="note"' not in html_out
+    assert "NT$28.5" in html_out
+
+
 # ---------------------------------------------------------------- 封面
 def test_empty_disclaimer_uses_default_not_none() -> None:
     cover = md2pdf.cover_html({"title": "T", "disclaimer": None})
@@ -390,6 +452,26 @@ def test_missing_input_reports_clearly(tmp_path: Path) -> None:
     assert "nope.md" in result.stderr
     assert "Traceback" not in result.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("front_matter", "expected"),
+    [
+        (_KPI_UNQUOTED_COMMA, "第 1 張"),  # 多餘的 key
+        ("---\ntitle: T\nkpi:\n  - 現價 NT$28.5\n---\n", "第 1 張"),  # 卡片寫成字串
+        ("---\ntitle: T\nkpi: 現價 NT$28.5\n---\n", "清單"),  # kpi 不是清單
+    ],
+)
+def test_cli_stops_on_kpi_extra_key(tmp_path: Path, front_matter: str, expected: str) -> None:
+    md = tmp_path / "r.md"
+    md.write_text(front_matter + "\n## 一\n", encoding="utf-8")
+
+    result = _run(md, env={"PYTHONIOENCODING": "utf-8"})
+
+    assert result.returncode != 0
+    assert expected in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "r.pdf").exists()
 
 
 def test_missing_output_dir_reports_clearly_and_leaves_no_temp(tmp_path: Path) -> None:

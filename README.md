@@ -29,6 +29,10 @@
 3. 到 Customize > Skills，按「+」> Create skill > Upload a skill，上傳 ZIP。
 
 每個 skill 各自上傳。`product-technology-walkthrough` 單獨上傳就能跑，PDF 改用互動頁的列印版產生。
+
+官方說明寫 `description` 上限 200 字元（查證日 2026-11-28）。`business-industry-analysis`、
+`price-routing`、`product-technology-walkthrough` 在上限內；`equity-valuation-discipline`、
+`research-report-output`、`product-cycle-rotation` 超過上限，上傳時會不會被拒：待查證。
 一起上傳 `research-report-output` 時，是否能跨 skill 呼叫它的腳本：待查證。
 
 ### Codex

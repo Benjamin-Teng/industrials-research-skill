@@ -6,7 +6,7 @@ market: TW+US                    # 輪動多半台美並看；單一市場則填
 ticker: 〈本期涉及標的，可留空〉
 version: v1.0
 date: YYYY-MM-DD
-price_asof: YYYY-MM-DD 收盤
+price_asof: YYYY-MM-DD 正常盤收盤
 author: 〈你的名字或機構〉
 framework: 〈你的方法論文件名 vX.Y〉 ＋ 研究報告輸出規範 v2.0
 rating: 〈本期部位傾向〉
@@ -22,9 +22,9 @@ decision_status: watch           # actionable_candidate / watch / avoid
 decision_policy_source: unspecified
 kpi:
   - {label: 本期驗證問題, value: "0 題", note: "已結案 0 題"}
-  - {label: A/B 級證據, value: "0 筆", note: 可行動, tone: bull}
-  - {label: 部位動作, value: "0 筆", note: 加 0／減 0}
-  - {label: Brier 分數, value: "0.00", note: 累計平均，n=0}
+  - {label: A/B 級證據, value: "0 筆", note: "可行動", tone: bull}
+  - {label: 部位動作, value: "0 筆", note: "加 0／減 0"}
+  - {label: Brier 分數, value: "0.00", note: "累計平均，n=〈已結案筆數〉"}   # n=0 時 value 填「尚無已結案預測」，不填 0.00
 ---
 
 ## 一、本期結論

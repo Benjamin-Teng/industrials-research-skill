@@ -131,7 +131,33 @@ def split_front_matter(text: str):
         meta = {}
     if not isinstance(meta, dict):
         raise FrontMatterError("front matter 必須是 key: value 對照表")
+    _check_kpi(meta)
     return meta, stripped[m.end():]
+
+
+_KPI_KEYS = ("label", "value", "note", "tone")
+
+
+def _check_kpi(meta: dict) -> None:
+    """KPI 卡的結構檢查：kpi 是清單、每張卡是對照表、key 只能是 label／value／note／tone。
+
+    未加引號的 `note: 合計 NT$1,234 億` 在 flow mapping 裡會被半形逗號切成兩個 key，
+    `kpi_html()` 只讀已知欄位，多出來的那段會靜默消失，所以在這裡擋下。
+    """
+    kpis = meta.get("kpi")
+    if kpis is None:
+        return
+    if not isinstance(kpis, list):
+        raise FrontMatterError("front matter 的 kpi 必須是清單（每張卡一行「- {label: …, value: …}」）")
+    for i, card in enumerate(kpis, start=1):
+        if not isinstance(card, dict):
+            raise FrontMatterError(f"front matter 的 kpi 第 {i} 張卡不是 key: value 對照表：{card!r}")
+        extra = [str(key) for key in card if key not in _KPI_KEYS]
+        if extra:
+            raise FrontMatterError(
+                f"front matter 的 kpi 第 {i} 張卡有未知的 key：{'、'.join(extra)}"
+                f"（只接受 {'、'.join(_KPI_KEYS)}；值含半形逗號時請整段加雙引號）"
+            )
 
 
 # ---------------------------------------------------------------- md -> html
@@ -384,12 +410,15 @@ def kpi_html(kpis) -> str:
         return ""
     cards = []
     for k in kpis:
-        tone = k.get("tone", "")
-        note = f'<div class="note">{html.escape(str(k.get("note", "")))}</div>' if k.get("note") else ""
+        # 欄位留空（`note: ,`）在 YAML 是 null；缺 key 與 null 一律當空字串，不印成「None」
+        label, value, note, tone = (
+            "" if k.get(key) is None else str(k.get(key)) for key in ("label", "value", "note", "tone")
+        )
+        note_div = f'<div class="note">{html.escape(note)}</div>' if note else ""
         cards.append(
             f'<div class="kpi {tone}">'
-            f'<div class="label">{html.escape(str(k.get("label", "")))}</div>'
-            f'<div class="value">{html.escape(str(k.get("value", "")))}</div>{note}</div>'
+            f'<div class="label">{html.escape(label)}</div>'
+            f'<div class="value">{html.escape(value)}</div>{note_div}</div>'
         )
     return f'<div class="kpi-grid">{"".join(cards)}</div>'
 

@@ -173,14 +173,14 @@ disclaimer: 〈封面免責條款全文；不填則用預設值〉
 baseline_of: 2026-08-13 Investor Day  # 選填；未來 30 天內有已排定事件、或事件已發生但結果未取得時必填
 kpi:
   - {label: 現價, value: "NT$28.5", note: "2026-08-05 正常盤收盤"}
-  - {label: 核心價格隱含要求, value: "〈成長率／利潤率組合〉", note: 條件性假設組合}
-  - {label: 內在價值區間 V0, value: "34–41", note: 三情境, tone: bull}
-  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "11%", note: 機率加權}
-  - {label: 熊情境持有期損失, value: "-18%", note: 非最大損失, tone: bear}
+  - {label: 核心價格隱含要求, value: "〈成長率／利潤率組合〉", note: "條件性假設組合"}
+  - {label: 內在價值區間 V0, value: "34–41", note: "三情境", tone: bull}
+  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "11%", note: "機率加權"}
+  - {label: 熊情境持有期損失, value: "-18%", note: "非最大損失", tone: bear}
 ---
 ```
 
-`tone` 可填 `bull`／`bear`／留空（中性）。KPI 卡 3–5 張，且數字須與內文一致；**未知項不填零**，缺值行為見 `references/output-spec.md` 二；⛔ **不得把熊情境持有期損失標為最大可能損失**。`rating` 必須與 `decision_status` 一致（對照表見 `references/output-spec.md` 2.2）。D 型的 front matter 以 `templates/D-business-industry.md` 為準，欄位規則見 references/output-spec.md 第二章；E 型的 front matter 由 `build_walkthrough_md.py` 產生，不手寫。
+KPI 卡的 `value`、`note` 一律加雙引號，否則半形逗號與 `#` 後面的字會被靜默切掉（見 `references/output-spec.md` 二）。`tone` 可填 `bull`／`bear`／留空（中性）。KPI 卡 3–5 張，且數字須與內文一致；**未知項不填零**，缺值行為見 `references/output-spec.md` 二；⛔ **不得把熊情境持有期損失標為最大可能損失**。A 型的 `rating` 必須與 `decision_status` 一致（對照表見 `references/output-spec.md` 2.2）。D 型的 front matter 以 `templates/D-business-industry.md` 為準，欄位規則見 references/output-spec.md 第二章；E 型的 front matter 由 `build_walkthrough_md.py` 產生，不手寫。
 
 ## 專用語法速查
 

@@ -6,7 +6,7 @@ market: TW                       # TW / US / TW+US → 決定規範第五章取�
 ticker: TWSE:0000                # 台股 TWSE:1802、TPEx:xxxx；美股 NYSE:GLW、NASDAQ:xxxx
 version: v1.0
 date: YYYY-MM-DD
-price_asof: YYYY-MM-DD 收盤
+price_asof: YYYY-MM-DD 正常盤收盤
 author: 〈你的名字或機構〉
 framework: 〈你的方法論文件名 vX.Y〉 ＋ 研究報告輸出規範 v2.0
 methodology_version: expectations-v1   # 與上方 version（報告版本）、plugin semver 三者分開；定義見 output-spec.md 二
@@ -24,10 +24,10 @@ rating: 〈分批布局／觀察／回避〉          # 必須與 decision_statu
 # baseline_of: YYYY-MM-DD 〈事件名〉   # 未來 30 天有已排定事件、或財報已公布但數字未取得時取消註解；封面會自動渲染基線版橫幅
 kpi:
   - {label: 現價, value: "NT$0.0", note: "YYYY-MM-DD 收盤"}   # 美股改 US$；幣別必寫
-  - {label: 核心價格隱含要求, value: "〈成長率／利潤率等組合〉", note: 條件性假設組合，非市場共識}
-  - {label: 內在價值區間 V0, value: "0–0", note: 三情境, tone: bull}
-  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "0%", note: 機率加權，未校準機率須註明}
-  - {label: 熊情境持有期損失, value: "-00%", note: 非最大損失, tone: bear}
+  - {label: 核心價格隱含要求, value: "〈成長率／利潤率等組合〉", note: "條件性假設組合，非市場共識"}
+  - {label: 內在價值區間 V0, value: "0–0", note: "三情境", tone: bull}
+  - {label: "指定持有期成本後預期報酬 E[R_H]", value: "0%", note: "機率加權，未校準機率須註明"}
+  - {label: 熊情境持有期損失, value: "-00%", note: "非最大損失", tone: bear}
 ---
 
 ## 一、TL;DR
