@@ -17,6 +17,25 @@ metadata:
 
 > **使用者方法論優先**：若使用者的 project／repo 中有自訂的研究框架文件（例如「個股深度研究框架」「投資決策手冊」），**那份文件是 source of truth**，本 plugin 的方法論 skill 退為預設值。設定方式見 `references/customize-your-framework.md`。
 
+## 研究核心五問
+
+任何研究動工前，先確認這份報告要回答五問中的哪幾題。前三題在懂生意，後兩題在判斷是不是一筆交易。
+本節只是索引：各題的做法、口徑與規則，以右欄的內容層 skill 為準，本檔不另定規則。
+
+> 五問對應到三個內容層 skill；D 型回答第 1–3 題，A 型在 D 型之上回答第 4–5 題，C 型週報以第 5 題為主。
+
+| # | 問題 | 往下問一層 | 負責的章節 |
+|---|---|---|---|
+| 1 | 產品是什麼、有什麼用 | 客戶不用它會怎樣？有沒有替代方案、轉換成本多高？ | `business-industry-method.md` R2.1–R2.2、R6.3、R7.3 與觀察區 OB-11；運作原理走 E 型 |
+| 2 | 產品賣給誰 | 客戶集中度、誰的議價力強、客戶本身的需求在成長還是收縮？ | `business-industry-method.md` R2.5、R5.2、R5.8、R4.5 |
+| 3a | 這個利潤池會變大還是變小 | 池子的邊界與總量、跨一個完整循環的變化 | `business-industry-method.md` R5.6、R7.5–R7.6 |
+| 3b | 這家公司能分到多少 | 利潤落在鏈上哪一環、護城河與窗口關閉指標 | `business-industry-method.md` R5.6、R7.2–R7.4 |
+| 4 | 市場已經知道多少 | 三種預期基線、價格隱含預期、個人判斷與市場定價落差 | `expectations-and-decisions.md` 第 2–4 節 |
+| 5 | 什麼時候會被證明 | 價格反映機制、催化劑與時間軸 | `expectations-and-decisions.md` 第 6 節；`product-cycle-rotation` 第三、五章 |
+
+- **好公司不等於好股票**：第 1–3 題答得再完整，沒有第 4 題的可驗證落差，就沒有超額報酬的理由；D 型報告依 `business-industry-method.md` 第四章不評價股價，第 4–5 題留給 A 型。
+- **沒有時間點的論點要標出來**：第 5 題答不出催化劑或價格反映機制時，照實寫「未找到」，不以固定收斂係數代替（見 `expectations-and-decisions.md` 第 6 節）。
+
 ## 鐵則
 
 1. 一律**同時產出 `.md` 與 `.pdf`**，PDF 由該 md 直接生成，不得手改。E 型的例外見 `references/output-spec.md` 第六章 E 型一列。

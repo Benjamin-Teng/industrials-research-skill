@@ -271,11 +271,11 @@ class TestMethodSingleSource(unittest.TestCase):
             r"(?m)^- \*\*OB-1\*\* 開放標準削弱指令集護城河",
         )
 
-    def test_observation_zone_lists_all_nine_items(self) -> None:
+    def test_observation_zone_lists_all_ten_items(self) -> None:
         body = section(read(METHOD), "### 6.3 觀察區")
         ids = re.findall(r"(?m)^- \*\*(OB-\d+)\*\*", body)
         # OB-2 已升為 R3.6，編號不重排
-        self.assertEqual(ids, ["OB-1"] + [f"OB-{n}" for n in range(3, 11)])
+        self.assertEqual(ids, ["OB-1"] + [f"OB-{n}" for n in range(3, 12)])
 
     def test_fix_round1_rule_amendments_are_in_method(self) -> None:
         text = read(METHOD)
@@ -944,3 +944,23 @@ class TestValuationHandoffWording(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCoreFiveQuestionsIndex(unittest.TestCase):
+    """research-report-output 的研究核心五問只做索引，引用的規則編號必須存在。"""
+
+    OUTPUT_SKILL = PLUGIN / "skills" / "research-report-output" / "SKILL.md"
+
+    def test_index_lists_all_questions(self) -> None:
+        body = section(read(self.OUTPUT_SKILL), "## 研究核心五問")
+        rows = re.findall(r"(?m)^\| (1|2|3a|3b|4|5) \|", body)
+        self.assertEqual(rows, ["1", "2", "3a", "3b", "4", "5"])
+
+    def test_referenced_rule_ids_exist_in_method(self) -> None:
+        body = section(read(self.OUTPUT_SKILL), "## 研究核心五問")
+        method = read(METHOD)
+        # 「R7.5–R7.6」這類區間的兩端都會被抓到
+        ids = set(re.findall(r"\b(R\d+\.\d+|OB-\d+)\b", body))
+        self.assertTrue(ids)
+        for rid in sorted(ids):
+            self.assertRegex(method, rf"\*\*{re.escape(rid)}\*\*", rid)
