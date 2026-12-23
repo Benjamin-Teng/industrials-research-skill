@@ -116,17 +116,17 @@ zip -r ~/research-report-kit.plugin . -x "*.DS_Store" -x "*__pycache__*"
 
 ## 六、資料源 MCP（選配）
 
-`price-routing` 會自動偵測可用的取價工具，**一個都沒有時退回 `yfinance`**，所以不裝任何 MCP 也能運作。想要更好的資料品質時：
+`price-routing` 會自動偵測可用的取價工具，**一個都沒有時退回 `yfinance`**，所以什麼都不裝也能運作。想要更好的資料品質時：
 
 | 需求 | 建議連接 |
 |---|---|
-| 台股股價、月營收、三大法人、融資融券 | FinMind MCP |
+| 台股股價、月營收、三大法人、融資融券 | `finmind-fetch`（本機工具，檔案存在就優先用）或台股資料源 MCP |
 | 美股即時報價、歷史價、選擇權 | 券商 MCP（如 Interactive Brokers） |
 | 財報原文（10-K／10-Q／MOPS） | 對應市場的文件庫，或直接用網頁抓取 |
 | SEC 全文下載（10-K／20-F 等） | 不需要 MCP；需要環境變數 `SEC_USER_AGENT` |
 | 產業報價與供應鏈情報 | 產業研究機構訂閱（付費，見 `product-cycle-rotation` 的工具箱） |
 
-MCP 連上之後不需要改任何設定；SEC 全文下載另需設定環境變數 `SEC_USER_AGENT`。`price-routing` 是在執行時偵測工具是否存在，不是讀設定檔。
+MCP 連上之後不需要改任何設定；SEC 全文下載另需設定環境變數 `SEC_USER_AGENT`。`price-routing` 是在執行時偵測工具是否存在，不是讀設定檔；`finmind-fetch` 的偵測位置與用法見 `price-routing` 的 SKILL.md。
 
 ### 設定 `SEC_USER_AGENT`
 

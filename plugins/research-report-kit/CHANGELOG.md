@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.10.0 — 2026-12-23
+
+`price-routing` 的台股取價不再依賴 MCP：有 `finmind-fetch` 這個本機工具時優先用它。美股路由不變。
+
+### 行為變更（升級時要注意）
+
+- **台股來源順序改為四級**：`finmind-fetch`（檔案存在才用）→ 台股資料源 MCP → 券商 MCP → yfinance。
+  沒有 `finmind-fetch` 的人不需要安裝任何東西，從第二級開始，選路結果與舊版相同。
+- **台股用到第二級以下的來源時，回答與報告都要寫明實際來源**。舊版只在查詢失敗時告知，
+  來源本來就不存在時不會說。
+
+### 新增
+
+- `price-routing/SKILL.md` 新增「finmind-fetch 用法」：呼叫方式、何時用、失敗與空資料的處理；參數細節以工具的 README 為準。
+
+### 文件
+
+- 兩份 README、`agents/openai.yaml` 與 `customize-your-framework.md` 第六節的資料源說明同步更新，不再指名 FinMind MCP。
+
 ## v1.9.0 — 2026-12-14
 
 新增研究核心五問的總入口：五問分散在三個內容層 skill，現在由 `research-report-output` 統一指向負責的章節。

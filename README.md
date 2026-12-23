@@ -109,7 +109,7 @@ codex plugin add research-report-kit@research-tools
 | `product-technology-walkthrough` | 技術拆解：任何主題（公司產品、技術、系統、流程）跟著最小單位走一遍，說明主線與支撐層怎麼跑、來源分級、示意圖審查；依環境能力分流（Claude Code、Claude Desktop、Codex 都能跑），不評價股價 |
 | `equity-valuation-discipline` | 內容紀律：價格隱含預期與預期差、模型路由、內在價值／期末價格／持有期報酬分離、R/R 與示範機率、決策門檻、發布前檢查 |
 | `product-cycle-rotation` | 產業掃描：product cycle 五問、T-18～T+6 時間軸、channel check SOP |
-| `price-routing` | 取價路由：偵測可用行情工具 → 依市場選路 → 無 MCP 時退回 yfinance |
+| `price-routing` | 取價路由：偵測可用行情工具 → 依市場選路 → 都沒有時退回 yfinance |
 
 完整說明見 [`plugins/research-report-kit/README.md`](plugins/research-report-kit/README.md)。
 
