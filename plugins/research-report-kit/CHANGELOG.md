@@ -1,9 +1,39 @@
 # Changelog
 
-## Unreleased
+## v1.10.0 — 2026-12-23
+
+`price-routing` 的台股取價不再依賴 MCP：有 `finmind-fetch` 這個本機工具時優先用它。美股路由不變。
+
+### 行為變更（升級時要注意）
+
+- **台股來源順序改為四級**：`finmind-fetch`（檔案存在才用）→ 台股資料源 MCP → 券商 MCP → yfinance。
+  沒有 `finmind-fetch` 的人不需要安裝任何東西，從第二級開始，選路結果與舊版相同。
+- **台股用到第二級以下的來源時，回答與報告都要寫明實際來源**。舊版只在查詢失敗時告知，
+  來源本來就不存在時不會說。
+
+### 新增
+
+- `price-routing/SKILL.md` 新增「finmind-fetch 用法」：呼叫方式、何時用、失敗與空資料的處理；參數細節以工具的 README 為準。
 
 ### 文件
 
+- 兩份 README、`agents/openai.yaml` 與 `customize-your-framework.md` 第六節的資料源說明同步更新，不再指名 FinMind MCP。
+
+## v1.9.0 — 2026-12-14
+
+新增研究核心五問的總入口：五問分散在三個內容層 skill，現在由 `research-report-output` 統一指向負責的章節。
+不改任何既有規則，`methodology_version` 不變。
+
+### 新增
+
+- `research-report-output/SKILL.md` 新增「研究核心五問」：產品是什麼有什麼用、賣給誰、利潤池會變大還是變小、
+  公司能分到多少、市場已經知道多少、什麼時候會被證明。本節只是索引，每題指向 Layer 1、估值與產品週期的負責章節，
+  並寫明 D 型回答第 1–3 題、A 型另外回答第 4–5 題。
+
+### 文件
+
+- `business-industry-method.md` 6.3 觀察區新增 OB-11「先寫客戶為什麼需要它」：對照五問時發現步驟 2 從定價與認列機制切入，
+  沒有直接回答客戶為什麼買。目前沒有案例，依 6.1 先放觀察區，出現兩個獨立案例再升為規則。
 - `product-technology-method.md` 新增 8.4 觀察區，記下「步驟要不要原生支援範例程式碼」與升級條件，暫不修法。
 
 ## v1.8.2 — 2026-11-29

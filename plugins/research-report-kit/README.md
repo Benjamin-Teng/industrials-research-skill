@@ -17,7 +17,7 @@
 | **`product-technology-walkthrough`** | 技術拆解：任何主題（公司產品、技術、系統、流程）跟著最小單位走一遍，說明主線與支撐層怎麼跑、來源分級、示意圖審查；依環境能力分流；不評價股價；機構風 md 與 PDF 依賴 `research-report-output`，只裝本 skill 時用列印版產 PDF | 「技術拆解」「產品技術拆解」「怎麼運作」「怎麼做出來」「運作原理」「架構拆解」「技術細節」 |
 | **`equity-valuation-discipline`** | 內容紀律：價格隱含預期與預期差、模型路由、三種價值／報酬分離、R/R 與示範機率、決策門檻、發布前檢查 | 「DCF」「SOTP」「目標價」「reverse DCF」「預期差」「R/R」「這檔值不值得買」 |
 | **`product-cycle-rotation`** | 產業掃描：product cycle 五問、T-18～T+6 時間軸、channel check SOP、催化劑框架 | 「誰受惠」「design win」「BOM 拆解」「供應鏈輪動」 |
-| **`price-routing`** | 取價路由：偵測可用行情工具 → 依市場選路 → 沒有 MCP 時退回 yfinance | 任何需要股價的場景 |
+| **`price-routing`** | 取價路由：偵測可用行情工具 → 依市場選路 → 都沒有時退回 yfinance | 任何需要股價的場景 |
 
 六個 skill 可以分開用。只想要排版與產檔的人，保留 `research-report-output` 與 `price-routing`（取價由它路由），其餘四個刪掉也能運作，做法見 `skills/research-report-output/references/customize-your-framework.md` 做法 C。
 
@@ -73,7 +73,7 @@ apt-get install -y pandoc fonts-noto-cjk      # 或 brew install pandoc
 
 `price-routing` 在執行時偵測工具是否存在，**一個 MCP 都沒有也能運作**（退回 `yfinance`）。想要更好的資料品質時可連接：
 
-- 台股資料源 MCP（股價、月營收、三大法人、融資融券）
+- 台股：本機工具 `finmind-fetch`（檔案存在就優先用），或台股資料源 MCP（股價、月營收、三大法人、融資融券）
 - 券商 MCP（美股即時報價、歷史價、選擇權）
 
 MCP 連上之後不需改任何設定。
