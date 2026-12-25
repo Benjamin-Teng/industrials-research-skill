@@ -271,9 +271,7 @@ def test_type_e_briefing_declared_unsupported_in_skill():
     assert "**E 型刪去**" not in briefing
 
 
-def test_type_e_briefing_declared_unsupported_in_spec():
+def test_type_e_briefing_rule_lives_only_in_skill():
     body = section(OUTPUT_SPEC.read_text(encoding="utf-8"), E_SPEC_HEADING)
-    assert "暫不支援 Briefing" in body
-    for word in ("互動頁連結", "3–5 句", "D 型 Briefing"):
-        assert word in body, word
+    assert "Briefing" not in body
     assert "刪去" not in body and "刪掉" not in body

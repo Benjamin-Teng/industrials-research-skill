@@ -39,11 +39,10 @@ disclaimer: 本報告由〈機構〉編製，僅供內部參考，不構成投�
 
 ## 二、`methodology_version` 是什麼、使用者政策覆寫寫在哪
 
-自 `expectations-v1` 起，A 型報告的 front matter 多了一組 FR-01 契約欄位（`research_question`／`strategy_type`／`as_of`／`holding_horizon_months`／`forecast_horizon_years`／`decision_policy_source` 等，完整定義見 `references/output-spec.md` 二）。這些欄位是**每份報告自己的研究契約與政策紀錄**，不是方法論本身。
+`methodology_version` 標的是方法論主版本，與報告的 `version`、plugin 的 semver 分開，說明見 `references/output-spec.md` 2.1。
 
-- **`methodology_version`**：標的是這份報告套用的**方法論主版本**，對應所屬方法論的代際：A 型是 `expectations-v1`，單一來源檔為 `equity-valuation-discipline/references/expectations-and-decisions.md`（那一代的公式、口徑與決策門檻）；D 型是 `business-industry-v1`，單一來源檔為 `business-industry-analysis/references/business-industry-method.md`。它**不等於**報告自己的 `version`（結論改版），也**不等於** plugin 的 semver（套件發布版本）；三者分開的完整說明見 `references/output-spec.md` 二之 2.1。方法論本身改版（例如未來出現 `expectations-v2`）時才需要改這個欄位；補資料或結論變動改的是 `version`。
-- **使用者政策覆寫寫在哪**：`decision_policy_source`（報酬要求與風險政策的來源）、`holding_horizon_months`（持有期政策）與 `edge_status` 的證據門檻，都是**逐份報告在 front matter 填寫**，不是改 skill 檔案。你要覆寫的是「這次研究要用什麼政策」，不是「方法論公式本身」——公式與口徑一律留在 `expectations-and-decisions.md`，不要在報告或你自己的框架文件裡另抄一份變體，否則兩處對不上時無法判斷哪個才是準的。
-- 若你有自己一套決策政策（例如固定的風險預算、Kelly 上限、停損政策），寫成一份文件放進專案知識庫，在 `decision_policy_source` 填該文件名稱與版本；**不要**把政策數字直接寫死進 skill 的模板或 SKILL.md，那樣每份報告都要手動同步。
+- **使用者政策覆寫寫在哪**：`decision_policy_source`（報酬要求與風險政策的來源）、`holding_horizon_months`（持有期政策）與 `edge_status` 的證據門檻，都是**逐份報告在 front matter 填寫**，不是改 skill 檔案。公式與口徑一律留在 `expectations-and-decisions.md`，不要另抄一份變體。
+- 若你有自己一套決策政策（例如固定的風險預算、Kelly 上限、停損政策），寫成一份文件放進專案知識庫，在 `decision_policy_source` 填該文件名稱與版本；**不要**把政策數字寫死進 skill 的模板或 SKILL.md。
 
 ## 三、接上自己的方法論（建議做法）
 
@@ -126,21 +125,20 @@ zip -r ~/research-report-kit.plugin . -x "*.DS_Store" -x "*__pycache__*"
 | SEC 全文下載（10-K／20-F 等） | 不需要 MCP；需要環境變數 `SEC_USER_AGENT` |
 | 產業報價與供應鏈情報 | 產業研究機構訂閱（付費，見 `product-cycle-rotation` 的工具箱） |
 
-MCP 連上之後不需要改任何設定；SEC 全文下載另需設定環境變數 `SEC_USER_AGENT`。`price-routing` 是在執行時偵測工具是否存在，不是讀設定檔；`finmind-fetch` 的偵測位置與用法見 `price-routing` 的 SKILL.md。
+MCP 連上之後不需要改任何設定；`finmind-fetch` 的偵測位置與用法見 `price-routing` 的 SKILL.md。
 
 ### 設定 `SEC_USER_AGENT`
 
-SEC 要求程式化下載時在請求標頭宣告 User-Agent。指令樣板在 `business-industry-analysis` 的 SKILL.md，樣板只讀這個環境變數，值不寫進任何檔案。
+指令樣板在 `business-industry-analysis` 的 SKILL.md。
 
 這個值由使用者自己在終端機或設定檔中輸入。AI 代理檢查到 missing 時，走 business-industry-analysis 的退路並回報，不代為設定、也不使用對話中出現的任何 email 或姓名。
 
 1. **格式範例**：照 SEC〈Accessing EDGAR Data〉頁面原文：`Sample Company Name AdminContact@<sample company domain>.com`，換成你自己的名稱與聯絡信箱。
-2. **Windows**：在 PowerShell 執行 `[Environment]::SetEnvironmentVariable("SEC_USER_AGENT", "<名稱與聯絡信箱>", "User")`，或在 cmd 執行 `setx SEC_USER_AGENT "<名稱與聯絡信箱>"`。`setx` 的官方說明是只對之後新開的命令視窗生效；`SetEnvironmentVariable` 的生效時機屬推論，視同相同。設完要重開 Claude Code、Codex 與 VS Code（屬推論，官方文件未針對這幾個程式另述）。
-3. **WSL**：把 `export SEC_USER_AGENT="<名稱與聯絡信箱>"` 寫進 `~/.bashrc`（bash 官方說明：互動式非登入 shell 讀 `~/.bashrc`；登入 shell 讀 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中第一個存在者）。`export` 的語法與行為、Windows 與 WSL 之間是否經 `WSLENV` 傳遞，都待查證。
-4. **PowerShell 版本**：樣板裡的 `Invoke-WebRequest` 需要 PowerShell 7 的 `-SkipHeaderValidation`；Windows PowerShell 5.1 沒有這個參數，改用 SKILL.md 的 bash 樣板（Git Bash 或 WSL）。
-5. **確認方式**：只檢查有沒有設定，不印出值。要在新開的視窗確認；在設定時的同一個視窗確認會顯示 missing。
+2. **Windows**：在 PowerShell 執行 `[Environment]::SetEnvironmentVariable("SEC_USER_AGENT", "<名稱與聯絡信箱>", "User")`，或在 cmd 執行 `setx SEC_USER_AGENT "<名稱與聯絡信箱>"`。設完要重開 Claude Code、Codex 與 VS Code。
+3. **WSL**：把 `export SEC_USER_AGENT="<名稱與聯絡信箱>"` 寫進 `~/.bashrc`。
+4. **確認方式**：在新開的視窗檢查有沒有設定，不印出值。
    - PowerShell：`if ($env:SEC_USER_AGENT) {'set'} else {'missing'}`
    - bash：`[ -n "$SEC_USER_AGENT" ] && echo set || echo missing`
-6. **各宿主的設定位置**：
-   - Claude Code：寫在使用者層級、不進版控的 settings 檔，路徑是 `~/.claude/settings.json`（Windows 為 `%USERPROFILE%\.claude\settings.json`，依 Claude Code 官方 settings 文件）；不要寫進專案共用的 `.claude/settings.json`。格式：`{"env": {"SEC_USER_AGENT": "<名稱與聯絡信箱>"}}`。
-   - Codex：預設是否把 SEC_USER_AGENT 傳給子行程待查證；shell_environment_policy 的子鍵 inherit、set、ignore_default_excludes 依官方設定參考；其餘子鍵待查證。
+5. **各宿主的設定位置**：
+   - Claude Code：寫在使用者層級的 `~/.claude/settings.json`；不要寫進專案共用的 `.claude/settings.json`。格式：`{"env": {"SEC_USER_AGENT": "<名稱與聯絡信箱>"}}`。
+   - Codex：是否把環境變數傳給子行程待查證。

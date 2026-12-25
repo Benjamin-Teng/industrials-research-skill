@@ -63,7 +63,7 @@ Linux／macOS 把 `.venv/Scripts/` 換成 `.venv/bin/`，去掉 `.exe`。
 
 新增或修改方法論規則時，依方法論分流，都要附上證據：案例或來源、回溯影響、半年檢驗條件。
 
-- 估值：依 `calibration-and-governance.md` 4.1。單一案例的發現先記進 4.5「觀察區」，達到升級條件再修法。
+- 估值：依 `calibration-and-governance.md` 4.1。單一案例的發現先記進 kata，達到 4.1 的門檻再修法。
 - Layer 1 企業與產業分析：依 `business-industry-method.md` 第六章「治理」。
 - 技術拆解：依 `product-technology-method.md` 第八章「治理」。
 

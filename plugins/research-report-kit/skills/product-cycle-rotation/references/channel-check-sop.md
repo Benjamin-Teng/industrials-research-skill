@@ -82,7 +82,7 @@
 |---|---|
 | 日期 | — |
 | 問題編號 | 對應 Step 2 |
-| **`thesis_id`** | 對應 `equity-valuation-discipline/references/expectations-and-decisions.md` 第4節個人判斷與市場定價落差的穩定命題 ID；用於串連催化劑、驗證點與部位動作（見 `product-cycle-rotation/SKILL.md`「定位」一節的研究入口條件） |
+| **`thesis_id`** | 對應 `equity-valuation-discipline/references/expectations-and-decisions.md` 第4節個人判斷與市場定價落差的穩定命題 ID；用於串連催化劑、驗證點與部位動作 |
 | 來源層級 | L1–L5 |
 | 來源描述 | **類型化描述，不記可識別個資** |
 | **推定原始消息來源** | 這條資訊最可能從哪裡來（某券商通路調查／某展會／某法說會／某供應商業務）——**用於判定獨立性** |
@@ -101,9 +101,8 @@
 ## 4. 與估值框架的調和
 
 - **命題連結**：每筆 channel check 證據須標註對應的 `thesis_id`（見第 3 節 log 格式），並在「對論點影響」欄指明支持／中性／削弱哪一個命題；證據使用範圍限於它所標註的命題，不得跨命題挪用。
-- **B 級證據的地位**：B 級（雙源驗證）以上的 channel check 可作為輪動倉 timing 與 watchlist 的行動依據，**但不自動升格為財務基準事實**——它仍是方向性、未經一手驗證的推論，不得在情境模型或反解價格隱含預期時當成等同公司揭露或共識樣本的輸入。
-- **輪動倉**：雙源驗證（B 級）以上的 channel check 可直接作為 timing／watchlist 的行動依據。
-- **重倉**：仍須等一手來源確認、深度估值框架跑完，且依 `equity-valuation-discipline/references/expectations-and-decisions.md` 第11節決策條件（預期差成立、驗證路徑明確、成本後報酬與使用者風險政策均通過）判定為 `decision_status: actionable_candidate`，才能升級部位。**不再以「折價 ≥ 固定安全邊際」單一門檻自動決定**；若使用者仍採安全邊際政策，屬額外買價政策，須另行說明其與其他風險約束的關係（見該文件第11節）。
+- **B 級證據的地位**：B 級（雙源驗證）以上的 channel check 可作為輪動倉 timing 與 watchlist 的行動依據，**但不自動升格為財務基準事實**，不得在情境模型或反解價格隱含預期時當成等同公司揭露或共識樣本的輸入。
+- **重倉**：仍須等一手來源確認、深度估值框架跑完，且依 `equity-valuation-discipline/references/expectations-and-decisions.md` 第 11 節判定為 `decision_status: actionable_candidate`，才能升級部位。
 - **一句話原則**：**channel check 決定 timing 與 watchlist；一手來源與（依 `expectations-and-decisions.md` 判定的）決策條件決定 sizing。**
 
 若日後覆盤顯示 B 級證據的行動勝率不足，應收緊這一節的門檻。

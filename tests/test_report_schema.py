@@ -447,10 +447,8 @@ class TestPreEntryMinimumCheck(unittest.TestCase):
         clause = next(line for line in self.check.splitlines() if line.startswith("- 查不到的項目"))
         self.assertIn("未查", clause)
         self.assertRegex(clause, r"⛔.*暫判警示.*暫判正常")
-        # 證據只有一家公司，依治理 4.1 只用於最低檢查；5.1 全表是否比照列在觀察區
+        # 證據只有一家公司，依治理 4.1 只用於最低檢查
         self.assertNotIn("暫判警示", section(self.paths_text, "### 5.1 檢核項與警示門檻"))
-        governance = section(read(REFERENCES / "calibration-and-governance.md"), "### 4.5 觀察區")
-        self.assertIn("5.1 全表", governance)
 
     def test_sample_keeps_illustrative_weights_illustrative(self) -> None:
         # 範例的權重是示範先驗；說成「發生機率已放進權重」會讓範例看似完成 FR-09
@@ -525,9 +523,6 @@ class TestPreEntryMinimumCheck(unittest.TestCase):
         rule = self.quality_rules["承諾與或有事項"]
         self.assertIn("總額 > 一年營收", rule)
         self.assertNotIn("24 個月", rule)
-        # 不採納的短窗口提案要留在治理文件，擋住同一提案再被提一次
-        governance = section(read(REFERENCES / "calibration-and-governance.md"), "### 4.5 觀察區")
-        self.assertRegex(governance, r"24 個月.*現值")
 
     def test_decision_section_answers_each_warning(self) -> None:
         rules = section(

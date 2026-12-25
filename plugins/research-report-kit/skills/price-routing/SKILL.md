@@ -5,11 +5,7 @@ description: "任何需要取得股票、ETF、期貨報價或歷史價格的場
 
 # 取價工具路由（Price Routing）
 
-## 適用時機
-
-任何需要取得股票、ETF、期貨報價或歷史價格的場景：研究報告、個股分析、價格比較、技術分析、估值計算。
-
-**設計前提：不假設任何工具或 MCP 存在。** 本 skill 每次都先偵測可用工具再選路，沒有任何資料源時仍能透過 `yfinance` 完成任務。
+**設計前提：不假設任何工具或 MCP 存在。** 每次都先偵測可用工具再選路，什麼都沒有時用 `yfinance`。
 
 ---
 
@@ -31,16 +27,16 @@ description: "任何需要取得股票、ETF、期貨報價或歷史價格的場
 
 ## Step 2：偵測可用工具
 
-**在發出任何取價呼叫之前**，判斷下列各類是否存在。MCP 看當前 session 的工具清單，名稱依安裝方式而異，用關鍵字比對；`finmind-fetch` 是本機程式，看檔案在不在（只有台股標的需要查）：
+**在發出任何取價呼叫之前**，判斷下列各類是否存在。MCP 看當前 session 的工具清單，名稱依安裝方式而異，用關鍵字比對；`finmind-fetch` 看檔案在不在：
 
 | 類別 | 判斷方式 | 典型工具名 |
 |---|---|---|
-| **finmind-fetch**（只用於台股） | 檔案 `~/.claude/skills/toolbox/tools/finmind-fetch/finmind_fetch.py` 存在 | —（用 shell 執行，見下方「finmind-fetch 用法」） |
+| **finmind-fetch**（只用於台股） | 檔案 `~/.claude/skills/toolbox/tools/finmind-fetch/finmind_fetch.py` 存在 | —（見下方「finmind-fetch 用法」） |
 | **台股資料源 MCP** | 工具名含 `finmind`、或含 `taiwan` + `stock` | `finmind__get_stock_info`、`finmind__query_dataset`、`plugin_finmind-mcp_finmind__*` |
 | **券商／美股行情 MCP** | 工具名含 `price_history`、`price_snapshot`、`quote`，或含券商名（`ibkr`、`interactive_brokers`、`schwab`、`alpaca`） | `Interactive_Brokers_IBKR__get_price_history`、`*__get_price_snapshot` |
 | **yfinance** | 永遠可用（Python 環境安裝即可） | — |
 
-工具可能被延遲載入（deferred）。若工具清單顯示某工具存在但尚未載入 schema，**先載入再呼叫**，不要因為「還沒載入」就判定不可用。
+工具可能被延遲載入（deferred）。若工具清單顯示某工具存在但尚未載入 schema，**先載入再呼叫**。
 
 ---
 
@@ -59,7 +55,7 @@ description: "任何需要取得股票、ETF、期貨報價或歷史價格的場
 
 ### 美股（`market: US`）
 
-來源只有券商／美股行情 MCP 與 yfinance 兩級。`finmind-fetch` 雖然查得到美股資料集，在本路由只用於台股。
+`finmind-fetch` 在本路由只用於台股。
 
 ```text
 券商／美股行情 MCP 可用？
@@ -76,13 +72,11 @@ description: "任何需要取得股票、ETF、期貨報價或歷史價格的場
 
 ## finmind-fetch 用法
 
-選配的本機工具，檔案存在才用；沒有的人直接走下一級，不需要安裝。
-
 ```bash
 uv run "$HOME/.claude/skills/toolbox/tools/finmind-fetch/finmind_fetch.py" TaiwanStockPrice --data-id 2330 --start 2026-12-01 --end 2026-12-18
 ```
 
-- **何時用**：只用於台股的股價與台股特有欄位，美股照上面的美股路由。常用資料集：股價 `TaiwanStockPrice`、月營收 `TaiwanStockMonthRevenue`、
+- **常用資料集**：股價 `TaiwanStockPrice`、月營收 `TaiwanStockMonthRevenue`、
   三大法人 `TaiwanStockInstitutionalInvestorsBuySell`、融資融券 `TaiwanStockMarginPurchaseShortSale`。
 - **參數、其他資料集、缺值規則與額度**：讀同一個資料夾的 `README.md`，以它為準。
 - **查最近收盤價**：起始日往前抓約 10 天，取最後一列有成交價的資料，日期照該列的 `date` 寫。
@@ -134,8 +128,7 @@ NT$1,085（2026-09-02 收盤）
 
 ## 告知原則
 
-- **正常路由**（台股走 finmind-fetch、美股走券商 MCP）：不需特別說明。
-- **台股用到第 2 級以下的來源時**：不論是上一級不存在還是查詢失敗，回答都要寫明實際來源（例：「來源：yfinance」）；寫成報告時，價格旁或資料來源段落也要寫。拿不到的台股特有欄位一併註明。
+- **台股用到第 2 級以下的來源時**：回答與報告都要寫明實際來源（例：「來源：yfinance」），拿不到的台股特有欄位一併註明。
 - **查詢失敗而發生 fallback 時**：簡短告知「〈原資料源〉暫時無法連線，改用〈替代源〉取價」。
 - **使用 yfinance 時**：提醒資料可能有延遲，且部分進階欄位不可用。
-- **只剩 yfinance 可用時**：第一次取價時說明一次「目前沒有連接行情資料源，改用 yfinance；要更即時或更完整的台股籌碼資料，可以連接對應的 MCP」，之後不再重複這段說明，實際來源仍照上面的規則寫。
+- **只剩 yfinance 可用時**：第一次取價時說明一次「目前沒有連接行情資料源，改用 yfinance；要更即時或更完整的台股籌碼資料，可以連接對應的 MCP」。

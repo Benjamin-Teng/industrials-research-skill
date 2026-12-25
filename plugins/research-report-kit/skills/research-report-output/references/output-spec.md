@@ -1,20 +1,8 @@
 # 研究報告輸出規範（格式與交付標準）
 
 > **版本**：v2.0（發布版）　|　**適用**：企業與產業研究、個股深度研究、產業／供應鏈研究、輪動掃描週報、產品技術研究（E 型），**台股與美股共用同一套骨架**
-> **本文件管的是「格式與交付」，不是「研究內容」**：內容對錯看方法論文件（A 型看 `equity-valuation-discipline`，D 型看 `business-industry-analysis`，E 型看 `product-technology-walkthrough`，或你自己的框架），長什麼樣、怎麼交、怎麼歸檔看本文件。
+> **本文件管的是「格式與交付」，不是「研究內容」**；鐵則、選骨架與內容層分工見 SKILL.md。
 > **回報語言**：繁體中文（專有名詞、財務科目、公司代號保留原文）。
-
----
-
-## 零、鐵則（Non-negotiable）
-
-1. **每份研究輸出一律同時產出 `.md` 與 `.pdf` 兩個檔**，且兩檔內容必須一致（PDF 由該 md 直接產生，不得手改）。E 型的例外見第三章 E 型一節與第六章 E 型一列。
-2. **PDF 由 `md2pdf.py` 產生**，套用機構研究報告樣式；不得用未套樣式的裸轉檔交付。E 型缺依賴時改用互動頁的列印版產 PDF，見第六章 E 型一列。
-3. **兩個檔都必須交付給使用者**，並在同一則訊息內附一句話結論。Claude 用 `SendUserFile`；Codex／其他環境把檔案寫進工作目錄並告知路徑。
-4. **md 檔必須含 YAML front matter**（第二章），缺必填欄位即不得交付。
-5. **所有關鍵數據標註資料層級標籤與查價日**（第四章），未標註者視為未完成。D 型以會計期間取代查價日；E 型沒有價格與市場數據，以 front matter 的 `date`（查證日）取代，並標來源分級（方法檔 3.1）。
-6. **骨架不因市場而變**：台股、美股共用同一套章節與檢查清單，**只換資料源、籌碼欄位與幣別口徑**（`market-localization.md`）。
-7. **發布前跑完第八章格式層檢查清單＋F-rules 自查**（`formatting-rules.md`）；內容層檢查清單另見方法論文件。
 
 ---
 
@@ -78,7 +66,7 @@ kpi:                                       # ★ 首頁 KPI 摘要卡，3–5 �
 ---
 ```
 
-KPI 卡的 `value`、`note` 一律加雙引號：沒加引號時，半形逗號（`NT$1,234`、`10-K, Item 1A`）後面的字會被 YAML 當成另一個欄位，`#` 後面的字會被當成註解。被逗號切出來的多餘欄位，產檔器會停止並列出是第幾張卡、哪個欄位：KPI 卡只接受 `label`、`value`、`note`、`tone`；被 `#` 切掉的字產檔器看不到，只能靠引號預防。`tone` 可填 `bull`／`bear`／留空（中性）。B 型的 KPI 卡改放市場規模、CAGR、關鍵瓶頸環節、滲透率；C 型改放本期問題數、A/B 級證據數、部位動作數、Brier 分數。A 型 KPI 卡可含現價、核心價格隱含要求、內在價值區間、指定持有期成本後預期報酬、熊情境持有期損失；**未知項不填零，缺值行為見下方**；⛔ **不得把熊情境持有期損失標為最大可能損失**。
+KPI 卡只接受 `label`、`value`、`note`、`tone`；`value`、`note` 一律加雙引號，否則半形逗號與 `#` 後面的字會被切掉。`tone` 可填 `bull`／`bear`／留空（中性）。B 型的 KPI 卡改放市場規模、CAGR、關鍵瓶頸環節、滲透率；C 型改放本期問題數、A/B 級證據數、部位動作數、Brier 分數。**未知項不填零，缺值行為見下方**；⛔ **不得把熊情境持有期損失標為最大可能損失**。
 
 D 型的 KPI 卡只放業務指標（營收來源數與最大來源的利潤占比、前五大客戶集中度、利潤集中的產業環節、主導業務變數）。
 
@@ -86,17 +74,17 @@ D 型的 KPI 卡只放業務指標（營收來源數與最大來源的利潤占�
 
 E 型的 KPI 卡由互動頁的 `META.kpi` 提供，3–5 張。
 
-**E 型 front matter**：由 `build_walkthrough_md.py` 依互動頁的 `META` 產生，欄位見 `product-technology-walkthrough` 的 `references/product-technology-method.md` 5.1 的 `META` 欄位表；必填欄位缺值時腳本停止，不產出 md。
+**E 型 front matter**：由 `build_walkthrough_md.py` 依互動頁的 `META` 產生，欄位見 `product-technology-walkthrough` 的 `references/product-technology-method.md` 5.1。
 
 ### 2.1 `methodology_version`／`version`／plugin semver 三者分開
 
 | 欄位 | 管的是什麼 | 誰改它 |
 |---|---|---|
-| `methodology_version` | 本報告套用的**方法論主版本**（如 `expectations-v1`），對應所屬方法論的代際：A／B／C 型為 equity-valuation-discipline 的 `expectations-v1`，D 型為 business-industry-analysis 的 `business-industry-v1`，E 型為 product-technology-walkthrough 的 `product-technology-v1` | 方法論改版時才變 |
+| `methodology_version` | 本報告套用的**方法論主版本**：A／B／C 型為 equity-valuation-discipline 的 `expectations-v1`，D 型為 business-industry-analysis 的 `business-industry-v1`，E 型為 product-technology-walkthrough 的 `product-technology-v1` | 方法論改版時才變 |
 | `version`（front matter 既有欄位） | **這份報告**本身的版本（`v1.0`／`v1.1`／`v2.0`），見第一章版本語意 | 每次補資料或結論改變時變 |
 | plugin manifest 的 semver | **這個 plugin 套件**的版本（`plugin.json`） | plugin 發布新版時變 |
 
-三者不得互相替代：同一 `methodology_version` 下可以有很多份不同 `version` 的報告；plugin 升版不代表所有既有報告的 `methodology_version` 自動變更。
+三者不得互相替代。
 
 ### 2.2 `rating` 必須與 `decision_status` 一致
 
@@ -199,14 +187,10 @@ A 型的 `rating` 是**閱讀用的評等文字**，`decision_status` 是**機�
 
 ### E 型｜產品技術研究（methodology_version: product-technology-v1）
 
-主要成品是互動頁，沒有手寫的骨架模板：md 由 `product-technology-walkthrough` 的 `scripts/build_walkthrough_md.py` 依互動頁逐拍產生；PDF 的產法見下方「PDF 兩條產法」。
+主要成品是互動頁，沒有骨架模板：md 由 `product-technology-walkthrough` 的 `scripts/build_walkthrough_md.py` 依互動頁產生，PDF 產法與重產流程見該 skill 方法檔 5.2、5.4。
 
-- **章節結構**：閱讀說明，其後每一幕（`##`）含若干步驟（`###`），步驟內為白話說明、逐拍截圖與圖說、細節、相關提供者、資料來源。章節由互動頁的 `ACTS` 與 `STEPS` 決定，本檔不另列章次。
+- **章節結構**：閱讀說明，其後每一幕（`##`）含若干步驟（`###`），步驟內為白話說明、逐拍截圖與圖說、細節、相關提供者、資料來源。
 - **沒有價格與市場數據**：不使用 `price_asof`、`rating` 與估值欄位，不標查價日。`market`、`ticker` 的填法見方法檔 5.1 的 `META` 欄位表。
-- **PDF 兩條產法**：環境有 Python、headless Chromium 與 pandoc 時，走機構風 md → PDF（方法檔 5.2）；缺依賴時依方法檔 5.4「PDF 與 md 依序判斷」：PDF 用列印版產，md 視情況不產，並在交付訊息註明。
-- **改內容的順序**：先改互動頁，再重跑腳本產 md 與 PDF；不手改 md。重產流程見方法檔 5.2。
-- **Briefing**：E 型暫不支援 Briefing，產檔器沒有摘要模式。使用者要摘要時，交付互動頁連結，另寫一段 3–5 句的文字摘要（不是 md 報告），或建議改走 D 型 Briefing。
-- **與 B 型的分界**：要跟著最小單位逐步拆解一個主題（公司產品、技術、系統、流程）怎麼運作，走 E 型；以產業或供應鏈主題寫成章節式報告，走 B 型。
 - 內容規則（來源分級、示意圖審查、限制）見 product-technology-walkthrough 的 `references/product-technology-method.md`，本檔不另抄。
 
 ---
@@ -257,13 +241,8 @@ D 型另有 Layer 1 專用標示，定義見 business-industry-analysis 的 `ref
 - 表格一律用 GFM pipe table；**欄數超過 7 欄改拆兩張表**（PDF 版面上限）。估值三情境表常見 8–10 欄，須拆成「分母（營收×利潤率÷股數→EPS）」與「倍數與折現」兩張。
 - 數字靠左寫即可，但同一欄單位一致，並在欄名寫單位（如 `EV（NT$ bn）`）。
 - 需要圖時輸出 PNG／SVG 到報告同目錄，用 `![說明](檔名.png)` 引用；配色沿用 PDF 樣式的深藍／金／綠紅系。
-  圖片載入失敗時 `md2pdf.py` 會停止並列出是哪幾張。
 - 強制分頁：插入 `::: page` `:::` 空區塊。
-- **產檔器認得的語法**：標題、段落、清單（`-`、`*`、`1.`、`1)`、`(1)`、`a.`）、pipe table、提示框、
-  腳註 `[^1]`、刪除線、連結、圖片、行內 HTML 徽章。清單、引述、標題、表格的前面留一個空行，
-  否則會和上一段併成同一段；段落開頭寫成 `(1)`、`a.` 這類編號時會被當成清單。
-  `@字`、`$…$`、`H~2~O`、`x^2^`、`^[行內腳註]`、定義清單、多行與格線表格都照字面顯示，不另作解讀；
-  front matter 只放在檔案開頭。
+- 清單、引述、標題、表格的前面留一個空行，否則會和上一段併成同一段；`@字`、`$…$`、`H~2~O`、`x^2^` 照字面顯示。
 
 ---
 
@@ -333,11 +312,3 @@ playwright install chromium
 7. 資料源、籌碼欄位（D、E 型不適用）、信用評等欄位已依 `market` 換成對應版本，無台美混用。
 8. **刪節後處理**（External／Briefing）：章次已重編、子節已重編、交叉引用已同步。
 9. （選用）已用 speak-human-tw 校對正文用語；版面仍以 F-rules 為準。
-
----
-
-## 版本紀錄
-
-| 版本 | 變更 |
-|---|---|
-| v2.0（發布版） | 從個人 project 規範泛化為可發布版本：抽離內容層檢查清單至 `equity-valuation-discipline`；F1–F5 完整版移入 `formatting-rules.md`；台美對照移入 `market-localization.md`；新增依賴降級路徑；新增輸出模式後綴與刪節後處理；front matter 加入 `footer_right`。 |

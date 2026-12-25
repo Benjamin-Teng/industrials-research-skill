@@ -265,24 +265,11 @@ class TestMethodSingleSource(unittest.TestCase):
         ):
             self.assertIn(label, body)
 
-    def test_observation_zone_holds_open_standard_item(self) -> None:
-        self.assertRegex(
-            section(read(METHOD), "### 6.3 觀察區"),
-            r"(?m)^- \*\*OB-1\*\* 開放標準削弱指令集護城河",
-        )
-
-    def test_observation_zone_lists_all_ten_items(self) -> None:
-        body = section(read(METHOD), "### 6.3 觀察區")
-        ids = re.findall(r"(?m)^- \*\*(OB-\d+)\*\*", body)
-        # OB-2 已升為 R3.6，編號不重排
-        self.assertEqual(ids, ["OB-1"] + [f"OB-{n}" for n in range(3, 12)])
-
     def test_fix_round1_rule_amendments_are_in_method(self) -> None:
         text = read(METHOD)
         for needle in (
             "並標明屬循環或結構。時間窗寫出起點、終點與目前狀態。",
             "未發生的才列為觀察指標。",
-            "- **OB-10** 跨章節的期間與口徑一致",
             "時間窗終點與狀態為 MCD、樣本外案例（匿名）",
             "不可重複的項目不論列在財報哪一行，都從本業與底層成長中分離後，再判斷成長品質。",
             "不在營業外的不可重複項目為 BE、樣本外案例（匿名）",
@@ -296,7 +283,7 @@ class TestMethodSingleSource(unittest.TestCase):
         self.assertNotIn("**OB-2**", text)
 
     def test_governance_sets_its_own_cadence(self) -> None:
-        self.assertIn("每季至多一代", section(read(METHOD), "### 6.5 升版節奏"))
+        self.assertIn("每季至多一代", section(read(METHOD), "### 6.4 升版節奏"))
 
     def test_governance_stands_alone(self) -> None:
         self.assertIsNone(re.search(VALUATION_REFS, section(read(METHOD), "## 六、治理")))
@@ -328,7 +315,8 @@ class TestSkillEntry(unittest.TestCase):
     def test_sec_templates_read_env_var_without_printing(self) -> None:
         text = read(SKILL)
         self.assertIn('-A "$SEC_USER_AGENT"', text)
-        self.assertIn("-UserAgent $env:SEC_USER_AGENT", text)
+        # -f：HTTP 錯誤時 curl 失敗，錯誤頁不會存成申報文件
+        self.assertIn('curl -fsSL -A "$SEC_USER_AGENT"', text)
         assert_no_ua_exposure(self, code_lines(text) + inline_code(text))
 
     def test_host_fallbacks_cover_both_hosts(self) -> None:
@@ -701,16 +689,8 @@ class TestDTemplate(unittest.TestCase):
     def test_no_unshipped_local_paths(self):
         self.assertEqual(local_path_hits(read(D_TEMPLATE)), [])
 
-    def test_reference_practices_are_marked_optional(self):
+    def test_tows_is_marked_optional(self):
         text = self.body()
-        refs = [ln for ln in text.splitlines() if "參考做法見" in ln]
-        self.assertTrue(refs)
-        for n in (1, 3, 4, 5, 6, 7, 8):  # OB-2 已升為 R3.6（必填）
-            self.assertIn(f"方法檔參考做法見 6.3 OB-{n}", text)
-        self.assertNotIn("6.3 OB-2", text)
-        for line in refs:
-            self.assertIn("方法檔參考做法見 6.3 OB-", line)
-            self.assertIn("（選填，", line)
         tows = [ln for ln in text.splitlines() if "TOWS" in ln and ln.startswith("#")]
         self.assertTrue(tows)
         for line in tows:
@@ -944,23 +924,3 @@ class TestValuationHandoffWording(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class TestCoreFiveQuestionsIndex(unittest.TestCase):
-    """research-report-output 的研究核心五問只做索引，引用的規則編號必須存在。"""
-
-    OUTPUT_SKILL = PLUGIN / "skills" / "research-report-output" / "SKILL.md"
-
-    def test_index_lists_all_questions(self) -> None:
-        body = section(read(self.OUTPUT_SKILL), "## 研究核心五問")
-        rows = re.findall(r"(?m)^\| (1|2|3a|3b|4|5) \|", body)
-        self.assertEqual(rows, ["1", "2", "3a", "3b", "4", "5"])
-
-    def test_referenced_rule_ids_exist_in_method(self) -> None:
-        body = section(read(self.OUTPUT_SKILL), "## 研究核心五問")
-        method = read(METHOD)
-        # 「R7.5–R7.6」這類區間的兩端都會被抓到
-        ids = set(re.findall(r"\b(R\d+\.\d+|OB-\d+)\b", body))
-        self.assertTrue(ids)
-        for rid in sorted(ids):
-            self.assertRegex(method, rf"\*\*{re.escape(rid)}\*\*", rid)

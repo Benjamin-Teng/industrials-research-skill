@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.11.0 — 2026-12-25
+
+精簡 6 個 skill 與參考檔：刪掉重複說明、舊版來歷與非必做的觀察項目，估值計算與門檻不變。
+
+- 移除「研究核心五問」與各方法檔的觀察區；D 型範本的對應選填欄位一併移除。
+- SEC 全文下載只留 bash 樣板，Windows 用 Git Bash 執行；下載失敗時停下，不留下錯誤頁。
+- E 型不支援 Briefing 的說明只留在 `research-report-output/SKILL.md`。
+
 ## v1.10.0 — 2026-12-23
 
 `price-routing` 的台股取價不再依賴 MCP：有 `finmind-fetch` 這個本機工具時優先用它。美股路由不變。
