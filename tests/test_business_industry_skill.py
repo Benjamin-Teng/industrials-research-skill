@@ -270,13 +270,10 @@ class TestMethodSingleSource(unittest.TestCase):
         for needle in (
             "並標明屬循環或結構。時間窗寫出起點、終點與目前狀態。",
             "未發生的才列為觀察指標。",
-            "時間窗終點與狀態為 MCD、樣本外案例（匿名）",
             "不可重複的項目不論列在財報哪一行，都從本業與底層成長中分離後，再判斷成長品質。",
-            "不在營業外的不可重複項目為 BE、樣本外案例（匿名）",
             "資料不足時依下表降級，各環節的利潤比較取不到同業基準時一樣走降級",
             "「比較基準未查」只用於 S／W 判定（R4.4），不取代降級。",
-            "- **R3.6** 單位經濟之外，並列應收與存貨的天數、收付款條件，以及營業現金流與淨利的對照（證據",
-            "（證據：高明鐵、樣本外案例（匿名）；文獻：無）",
+            "- **R3.6** 單位經濟之外，並列應收與存貨的天數、收付款條件，以及營業現金流與淨利的對照",
         ):
             with self.subTest(needle[:24]):
                 self.assertIn(needle, text)
@@ -367,7 +364,7 @@ ARCHETYPES = (
     "商品型材料", "零組件", "配銷", "控股母公司的資本配置",
 )
 
-#: 逐步鎖定核准的規則 ID（依規則證據判定表）；新增、刪除或改號都要先改這裡
+#: 逐步鎖定核准的規則 ID；新增、刪除或改號都要先改這裡
 APPROVED_RULES = dict(zip(STEP_HEADINGS, (
     ("R1.1", "R1.2", "R1.3"),
     ("R2.1", "R2.2", "R2.3", "R2.4", "R2.5"),
@@ -382,21 +379,20 @@ APPROVED_RULES = dict(zip(STEP_HEADINGS, (
 RESERVED_GAPS = ("R4.2", "R4.7", "R5.5", "R5.7", "R6.4", "R8.4")
 #: 凡以 `- **R<n>.<n>**` 或 `- **RD.<n>**` 開頭的行都是規則行；ID 之後的內容另由 RULE_FORMAT 驗
 RULE_LINE = re.compile(r"^- \*\*((?:R\d|RD)\.\d+)\*\*(.*)$", re.MULTILINE)
-#: ID 之後恰好一個半形空白、非空正文，再以完整的證據欄結尾
-RULE_FORMAT = re.compile(r"^ (\S.*?)（證據：(.*?)；文獻：(.*)）$")
-EVIDENCE_TAIL = re.compile(r"（證據：(.*?)；文獻：(.*)）$")
+#: ID 之後恰好一個半形空白，再接非空正文
+RULE_FORMAT = re.compile(r"^ \S.*$")
 #: 外部 URL 只吃 RFC 3986 的 ASCII 字元扣掉 ) ] ' * 與 [；空白、非 ASCII 字元（中文、全形標點、
 #: 零寬空白）、反引號、| { } < > " 一律結束，以免跨過後面的本機路徑。
 #: 已知限制：URL 後直接接 . , ; : ! ? & ~ ( 再接路徑時會一起被剝掉（例：`https://a.com/x.docs/y`）；
 #: 這些字元本來就能合法出現在 URL 內，regex 分辨不出來。
 URL = re.compile(r"https?://[A-Za-z0-9\-._~:/?#@!$&+,;=%(]+")
-ROUTING_HEADER = ("類型", "適用量尺", "不適用的量尺", "公司自定義 KPI 的處理", "開發組案例")
+ROUTING_HEADER = ("類型", "適用量尺", "不適用的量尺", "公司自定義 KPI 的處理")
 #: 只存在於維護者本機、不隨 plugin 發布的路徑與檔名
 UNSHIPPED_PATHS = ("frameworks.md", "rule-evidence", "primary-sources", "docs/", ".superpowers")
 
 
 def rule_problems(text: str) -> list[str]:
-    """檢查各步驟的規則 ID 與核准清單完全相等、空號沒有寫回、每條規則行的證據欄完整。"""
+    """檢查各步驟的規則 ID 與核准清單完全相等、空號沒有寫回、每條規則行都有正文。"""
     problems: list[str] = []
     for heading, approved in APPROVED_RULES.items():
         ids = step_rule_ids(section(text, heading))
@@ -408,9 +404,8 @@ def rule_problems(text: str) -> list[str]:
         problems.append("全檔的 R 規則 ID 與核准清單不符")
     problems.extend(f"空號 {gap} 被寫回" for gap in RESERVED_GAPS if gap in found)
     for rule_id, rest in RULE_LINE.findall(text):
-        match = RULE_FORMAT.match(rest)
-        if not match or not all(group.strip() for group in match.groups()):
-            problems.append(f"{rule_id} 的正文或證據欄不完整")
+        if not RULE_FORMAT.match(rest):
+            problems.append(f"{rule_id} 沒有正文或格式不符")
     return problems
 
 
@@ -430,7 +425,7 @@ def table_cells(row: str) -> list[str]:
 
 
 def routing_problems(body: str) -> list[str]:
-    """檢查路由表表頭、類型清單，以及每列恰好 5 欄且沒有空欄。"""
+    """檢查路由表表頭、類型清單，以及每列恰好 4 欄且沒有空欄。"""
     rows = [r for r in body.splitlines() if r.startswith("|") and "---" not in r]
     if not rows:
         return ["沒有路由表"]
@@ -456,12 +451,6 @@ class TestEightSteps(unittest.TestCase):
             self.assertRegex(section(text, heading),
                              r"(?m)^(- \*\*R\d\.\d+\*\*|參考做法見 6\.3 OB-\d+)", heading)
 
-    def test_every_rule_carries_evidence(self):
-        lines = re.findall(r"^- \*\*(?:R\d\.\d+|RD\.\d+)\*\*.*$", read(METHOD), re.MULTILINE)
-        self.assertGreater(len(lines), 20)
-        for line in lines:
-            self.assertIn("（證據：", line)
-
     def test_rule_ids_are_unique(self):
         ids = re.findall(r"^- \*\*((?:R\d|RD)\.\d+|OB-\d+)\*\*", read(METHOD), re.MULTILINE)
         self.assertEqual(len(ids), len(set(ids)))
@@ -469,7 +458,7 @@ class TestEightSteps(unittest.TestCase):
     def test_handoff_caps_dominant_variables(self):
         self.assertRegex(section(read(METHOD), "### 2.8 步驟 8：交接給 Layer 4"), r"(一至三|1[–-]3) ?個")
 
-    def test_rules_match_approved_list_with_complete_evidence(self) -> None:
+    def test_rules_match_approved_list(self) -> None:
         self.assertEqual(rule_problems(read(METHOD)), [])
 
     def test_rule_guard_catches_each_mutation(self) -> None:
@@ -484,17 +473,9 @@ class TestEightSteps(unittest.TestCase):
                 self.assertNotEqual(rule_problems(mutated), [])
         for gap in RESERVED_GAPS:
             anchor = next(ln for ln in text.splitlines() if ln.startswith(f"- **R{gap[1]}."))
-            mutated = text.replace(anchor, f"{anchor}\n- **{gap}** 寫回（證據：無；文獻：無）", 1)
+            mutated = text.replace(anchor, f"{anchor}\n- **{gap}** 寫回", 1)
             with self.subTest(write_back=gap):
                 self.assertNotEqual(rule_problems(mutated), [])
-        for line in (m.group(0) for m in RULE_LINE.finditer(text)):
-            match = EVIDENCE_TAIL.search(line)
-            assert match, line
-            emptied = line[: match.start(1)] + " " + line[match.end(1):]
-            no_literature = line[: match.start()] + f"（證據：{match.group(1)}）"
-            for kind, bad in (("evidence_blank", emptied), ("literature_removed", no_literature)):
-                with self.subTest(**{kind: line[:12]}):
-                    self.assertNotEqual(rule_problems(text.replace(line, bad, 1)), [])
         for line in (m.group(0) for m in RULE_LINE.finditer(text)):
             head = line[: line.index("** ") + 2]
             for kind, bad in (
@@ -542,7 +523,7 @@ class TestArchetypeRouting(unittest.TestCase):
         for col in ("適用量尺", "不適用的量尺", "公司自定義 KPI"):
             self.assertIn(col, self.rows()[0])
 
-    def test_routing_rows_have_five_filled_columns(self) -> None:
+    def test_routing_rows_have_four_filled_columns(self) -> None:
         self.assertEqual(routing_problems(section(read(METHOD), "### 3.1 路由表")), [])
 
     def test_routing_guard_catches_blank_or_missing_cells(self) -> None:
