@@ -345,6 +345,12 @@ class TestSkillEntry(unittest.TestCase):
             with self.subTest(item[:20]):
                 self.assertIn(item, checklist)
 
+    def test_content_checklist_covers_value_outlook_and_unanswered_questions(self) -> None:
+        checklist = read(SKILL).partition("\n## 交付前內容層檢查\n")[2]
+        for rule in ("（R2.1）", "（R5.6）", "（R8.3）"):
+            with self.subTest(rule):
+                self.assertIn(rule, checklist)
+
     def test_sec_section_cites_arm_only_and_keeps_tw_primary_source(self) -> None:
         sec = section(read(SKILL), "### SEC 文件全文")
         self.assertIn("外國發行人（例如 ARM）申報 20-F", sec)
@@ -666,6 +672,23 @@ class TestDTemplate(unittest.TestCase):
             nxt = next(ln for ln in lines[lines.index(chapter) + 1:] if ln.strip())
             self.assertEqual(nxt, f"<!-- 方法：business-industry-method.md 2.{n} -->")
             self.assertEqual(text.count(nxt), 1)
+
+    def test_product_value_table_is_in_revenue_chapter(self):
+        chapter = section(self.body(), "## 三、營收來源與商業模式")
+        self.assertIn("| 主要產品 | 替客戶解決什麼問題 | 不用它的代價 | 對應的營收來源 | 出處與期間 |", chapter)
+
+    def test_profit_pool_has_outlook_slot(self):
+        pool = section(self.body(), "### 6.5 利潤池")
+        line = next(ln for ln in pool.splitlines() if ln.startswith("**池子未來的方向**"))
+        for word in ("變大", "持平", "變小", "無法判斷", "推論", "時間窗", "推翻"):
+            self.assertIn(word, line)
+
+    def test_handoff_ends_with_unanswered_questions(self):
+        chapter = section(self.body(), "## 九、交接給 Layer 4")
+        last = [ln for ln in chapter.splitlines() if ln.strip()][-1]
+        self.assertTrue(last.startswith("**本報告沒有回答的兩題**"))
+        self.assertIn("市場已經知道多少", last)
+        self.assertIn("什麼時候會被證明", last)
 
     def test_no_unshipped_local_paths(self):
         self.assertEqual(local_path_hits(read(D_TEMPLATE)), [])
